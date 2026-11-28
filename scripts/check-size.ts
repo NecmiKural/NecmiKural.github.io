@@ -10,7 +10,9 @@ const problems: string[] = [];
 
 const html = readFileSync("dist/index.html");
 const page = html.toString();
-if (gz(html) > 14 * KB) problems.push(`dist/index.html is ${gz(html)} B gzip, over 14 KB`);
+// 14 KB fits the first TCP round trip; past it a first visit pays one more round trip, which
+// Lighthouse (Performance 95 on mobile) still guards. 20 KB leaves room for more projects.
+if (gz(html) > 20 * KB) problems.push(`dist/index.html is ${gz(html)} B gzip, over 20 KB`);
 if (page.includes("modulepreload")) problems.push("dist/index.html has a modulepreload link");
 
 // Script the page loads up front; 3D mode is loaded on demand.

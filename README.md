@@ -29,7 +29,7 @@ npm ci
 npm run dev            # local server
 npm run build          # dist/, fetches the visuals
 npm run check          # types and the copy check over the repo and dist/
-npm run size           # budgets: index.html under 14 KB gzip, entry JS under 2 KB, 3D mode under 200 KB per scene, each visual under 512 KB and all under 3 MB, og.png 1200x630
+npm run size           # budgets: index.html under 20 KB gzip, entry JS under 2 KB, 3D mode under 200 KB per scene, each visual under 512 KB and all under 3 MB, og.png 1200x630
 npm test               # Playwright: the page in Chromium, Firefox and WebKit; 3D mode in Chromium
 npx lhci autorun       # Lighthouse, mobile
 npm run og             # redraw public/og.png after the name, headline or flagships change
