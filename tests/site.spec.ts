@@ -289,8 +289,8 @@ test.describe("the hero, Try it and Latest", () => {
     expect(links).toHaveLength(await times.count());
     const [release, ...rest] = links;
     const update = rest.pop();
-    expect(release).toMatch(/^https:\/\/github\.com\/NecmiKural\/[\w.-]+\/releases\/tag\//);
-    for (const commit of rest) expect(commit).toMatch(/^https:\/\/github\.com\/NecmiKural\/[\w.-]+\/commit\/[0-9a-f]{40}$/);
+    expect(release).toMatch(/^https:\/\/github\.com\/(NecmiKural|nunchi-app)\/[\w.-]+\/releases\/tag\//);
+    for (const commit of rest) expect(commit).toMatch(/^https:\/\/github\.com\/(NecmiKural|nunchi-app)\/[\w.-]+\/commit\/[0-9a-f]{40}$/);
     expect(data.try.map((t) => t.url)).toContain(update);
   });
 });

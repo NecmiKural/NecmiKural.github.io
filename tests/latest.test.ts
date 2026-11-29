@@ -128,3 +128,16 @@ test("the live page is stale exactly when its strip differs from a fresh one", a
   assert.equal(isStale(page(""), fresh), true, "a live page without the strip is stale");
   assert.equal(isStale(page(""), ""), false);
 });
+
+test("repos under Necmi's own org count as his; other people's repos never do", async () => {
+  const withOrg = { ...data, projects: [...data.projects, { urls: { repo: "https://github.com/nunchi-app/n" } }] } as unknown as Portfolio;
+  const orgCommit = `https://github.com/nunchi-app/n/commit/${"1".repeat(40)}`;
+  const { get, asked } = network({
+    "https://api.github.com/repos/nunchi-app/n/releases/latest": [404, { message: "Not Found" }],
+    "https://api.github.com/repos/nunchi-app/n/commits?per_page=1": [200, [{ html_url: orgCommit, commit: { committer: { date: "2026-11-29T07:56:34Z" } } }]],
+  });
+  const latest = await fetchLatest(withOrg, get, undefined);
+  assert.deepEqual(latest?.commit, { repo: "n", url: orgCommit, date: "2026-11-29T07:56:34Z" });
+  assert.ok(asked.some((a) => a.url.includes("/repos/nunchi-app/n/")));
+  assert.ok(!asked.some((a) => a.url.includes("someone/else")));
+});

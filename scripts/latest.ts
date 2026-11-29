@@ -7,7 +7,8 @@ import type { Latest, Portfolio } from "./render.ts";
 
 type Get = (url: string, init: RequestInit) => Promise<Response>;
 
-const OWN_REPO = /^https:\/\/github\.com\/(NecmiKural\/[\w.-]+)$/;
+// Repos that are Necmi's own: his account and the org he runs for Nunchi.
+const OWN_REPO = /^https:\/\/github\.com\/((?:NecmiKural|nunchi-app)\/[\w.-]+)$/;
 const HUB_ITEM = /^https:\/\/huggingface\.co\/(spaces|datasets)\/([\w.-]+\/[\w.-]+)$/;
 const TIMEOUT_MS = 15_000;
 const ATTEMPTS = 2; // a dropped connection or a 5xx is tried once more
