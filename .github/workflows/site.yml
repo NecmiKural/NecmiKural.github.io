@@ -100,11 +100,15 @@ jobs:
           exit 1
       - run: npm test
       - run: npx lhci autorun
+      # github.com answers a runner's burst of requests with 503, which failed scheduled runs. Its
+      # links come from content/portfolio.json, which the profile repo's check --online verifies
+      # with a token on every change and weekly, so lychee skips them.
       - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
         with:
           args: >-
             --no-progress --timeout 90 --max-retries 2
             --exclude 'linkedin\.com' --exclude '^https://necmikural\.github\.io'
+            --exclude '^https://github\.com/'
             dist/index.html
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

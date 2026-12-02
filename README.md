@@ -55,7 +55,7 @@ On every push, pull request and weekly:
 - Playwright, 3D mode (Chromium, WebGL in software): nothing opens or loads on its own; on a phone the button is large and works; for every scene: every project opens from the rail by keyboard and Escape steps back out; the focus order; no model, image or font requests; no frames while idle (the Lab: a slow ambient animation that rests in a hidden tab and with low power, and none with reduced motion); reduced motion; sound off by default; no WebGL 2 and a lost context; axe with the deck and a project open;
 - Playwright, the project list: with JavaScript off it opens and links to every project in page order; on a wide screen it sits beside the content, every link reaches its project and stays in view, and the project reached is marked; on a phone it is one line until opened;
 - Lighthouse mobile: Performance 95 or more, Accessibility, Best Practices and SEO 100;
-- lychee finds no broken links (LinkedIn is skipped because it blocks bots).
+- lychee finds no broken links. LinkedIn is skipped because it blocks bots. github.com is skipped because it answers a runner's burst of requests with 503; the profile repo's `check --online` verifies those links with a token.
 
 On a push to `main`, on the weekly run, and on an hourly run whose poll found the "Latest" strip out of date, the `deploy` job publishes `dist/` to GitHub Pages, and the `space` job uploads the same files to the Space. That job skips its steps until `HF_TOKEN` exists in the `hugging-face` environment. To turn it on:
 1. Create the static Space `necmikural/portfolio` on Hugging Face.
