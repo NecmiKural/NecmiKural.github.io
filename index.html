@@ -81,7 +81,8 @@ h3 { font-size: 1.35rem; line-height: 1.25; margin: 0; }
 .tape { display: inline-block; vertical-align: .2em; font: 700 .7rem/1 var(--mono); letter-spacing: .14em; padding: .35em .6em; background: var(--tape); color: var(--on-tape); border-radius: 3px; }
 .claims { padding-left: 1rem; border-left: 3px solid var(--accent); list-style: none; }
 .claims li + li { margin-top: .6rem; }
-.src { font-family: var(--mono); font-size: .75rem; white-space: nowrap; }
+/* One unit where it fits; wraps inside when a long source path is wider than the line (320px). */
+.src { display: inline-block; max-width: 100%; font-family: var(--mono); font-size: .75rem; overflow-wrap: anywhere; }
 .figures { display: flex; flex-wrap: wrap; justify-content: center; gap: 1rem; margin: 1rem 0; }
 .figure { flex: 1 1 100%; min-width: 0; margin: 0; }
 .figure.tall { flex: 0 1 17rem; }
