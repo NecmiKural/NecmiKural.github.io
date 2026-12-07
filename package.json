@@ -22,5 +22,10 @@
     "three": "0.186.1",
     "typescript": "7.0.2",
     "vite": "8.3.5"
+  },
+  "overrides": {
+    "@lhci/cli": {
+      "chrome-launcher": "^1.2.3"
+    }
   }
 }
