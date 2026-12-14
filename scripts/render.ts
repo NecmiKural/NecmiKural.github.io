@@ -103,6 +103,9 @@ function https(url: string): string {
 
 const href = (url: string): string => esc(https(url));
 
+// A profile link may also be an email address; every other link must be https.
+export const contact = (url: string): string => (url.startsWith("mailto:") ? url : https(url));
+
 const atRef = (ref: string): string => (ref.startsWith("v") ? ref : `commit ${ref.slice(0, 7)}`);
 
 export const isSite = (url: string): boolean => url.replace(/\/$/, "") === SITE.replace(/\/$/, "");
@@ -245,7 +248,7 @@ function structuredData(data: Portfolio): object {
     address: { "@type": "PostalAddress", addressCountry: "NZ" },
     knowsAbout: KNOWS_ABOUT,
     // Profiles elsewhere; the site itself and the CV it serves are not.
-    sameAs: data.links.filter((l) => new URL(l.url).origin !== new URL(SITE).origin).map((l) => l.url),
+    sameAs: data.links.filter((l) => l.url.startsWith("https://") && new URL(l.url).origin !== new URL(SITE).origin).map((l) => l.url),
   };
   const code = data.projects
     .filter((p) => p.group === "flagship")
@@ -339,7 +342,7 @@ function body(data: Portfolio, sizes: Sizes, latest: Latest | null): string {
     .map((l) => {
       if (l.icon && !/^assets\/icons\/[\w-]+\.svg$/.test(l.icon)) throw new Error(`bad icon: ${l.icon}`);
       const icon = l.icon ? `<img src="${l.icon}" alt="" width="20" height="20">` : "";
-      return `<li><a href="${href(l.url)}">${icon}${esc(l.label)}</a></li>`;
+      return `<li><a href="${esc(contact(l.url))}">${icon}${esc(l.label)}</a></li>`;
     });
   const sections = Object.keys(HEADINGS).flatMap((g) => {
     const projects = data.projects.filter((p) => p.group === g);
@@ -404,7 +407,7 @@ export function renderPage(template: string, data: Portfolio, sizes: Sizes, late
 
 // llms.txt (llmstxt.org): the page as Markdown for language models, from the same content.
 function llms(data: Portfolio): string {
-  const item = (text: string, url: string, note?: string | null) => `- [${text}](${https(url)})${note ? `: ${note}` : ""}`;
+  const item = (text: string, url: string, note?: string | null) => `- [${text}](${contact(url)})${note ? `: ${note}` : ""}`;
   const linkedin = need(data.links.find((l) => l.label === "LinkedIn"), "a LinkedIn link");
   const projects = (groups: string[]) =>
     data.projects.filter((p) => groups.includes(p.group)).map((p) => item(p.title, p.urls.repo, `${p.card} (${p.byline})`));
