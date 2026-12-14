@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
-import { BANNER, firstFrame, imageSize, svgSize } from "../scripts/render.ts";
+import { BANNER, contact, firstFrame, imageSize, svgSize } from "../scripts/render.ts";
 
 // A 2 x 1 GIF: header, screen descriptor with a two-colour global table, then the given blocks.
 const gif = (...blocks: number[][]) =>
@@ -57,4 +57,11 @@ test("the banners are the size the page reserves for them", () => {
   for (const scheme of ["light", "dark"]) {
     assert.deepEqual(svgSize(readFileSync(`public/assets/banner-${scheme}.svg`, "utf8"), scheme), BANNER);
   }
+});
+
+test("a profile link is https or a mailto: address; anything else is refused", () => {
+  assert.equal(contact("mailto:a.b@example.org"), "mailto:a.b@example.org");
+  assert.equal(contact("https://example.org/x"), "https://example.org/x");
+  assert.throws(() => contact("http://example.org"), /not https/);
+  assert.throws(() => contact("javascript:alert(1)"), /not https/);
 });

@@ -24,7 +24,7 @@ const BANNED = [
   "cartridge", "game console", "handheld", "mascot", "fan art",
 ];
 const PII = [/[\w.+-]+@[\w-]+\.[\w.]+/, /\+?\d[\d ()]{8,}\d/];
-const NOT_PII = /https?:\/\/[^\s)"'<>]+|\b[0-9a-f]{40}\b|\bsha\d+-[\w+/=]+/g; // links, SHAs, hashes
+const NOT_PII = /https?:\/\/[^\s)"'<>]+|mailto:[^\s)"'<>]+|\b[0-9a-f]{40}\b|\bsha\d+-[\w+/=]+/g; // links, mailto links, SHAs, hashes
 // Files that hold the banned list itself, or integrity hashes, skip the phrase and PII rules.
 // SVG path data reads as phone numbers, so SVGs skip the PII rule only.
 const PATTERN_FILES = new Set(["scripts/check-copy.ts", "package-lock.json"]);
@@ -87,6 +87,8 @@ function selfTest(): void {
   eq(t("insert the Cartridge"), ["f:1: banned phrase 'cartridge'"]);
   eq(t("mail me at a.b@example.org"), ["f:1: looks like an email address or phone number"]);
   eq(t("call +64 21 555 0199"), ["f:1: looks like an email address or phone number"]);
+  eq(t('<a href="mailto:a.b@example.org">'), []);
+  eq(t("mailto: a.b@example.org"), ["f:1: looks like an email address or phone number"]);
   eq(t("https://github.com/x/y/blob/0123456789abcdef0123456789abcdef01234567/README.md"), []);
   eq(t("worked at Acme Widgets", ["acme widgets"]), ["f:1: private term #1"]);
   eq(lint("Acme production", "f", ["acme"], false), ["f:1: private term #1"]);
