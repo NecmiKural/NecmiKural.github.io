@@ -48,8 +48,9 @@ h1 .role { display: block; margin-top: .4rem; font: 600 .8rem/1.5 var(--mono); l
   .headline + p { font-size: .9rem; line-height: 1.5; }
   .ctas { margin-top: .9rem; }
   .cta { padding: .35rem .95rem; }
-  header .links { gap: .35rem; margin-top: 1rem; }
-  header .links a { padding: .2rem .6rem; }
+  /* Six profile links in three rows at 320 px, even in a wide fallback font such as Verdana. */
+  header .links { gap: .3rem; margin-top: 1rem; }
+  header .links a { font-size: .85rem; padding: .15rem .5rem; gap: .35rem; }
 }
 .latest { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem 1rem; margin: .75rem 0 0; color: var(--muted); font-size: .85rem; }
 .latest .label { font: 600 .7rem/1.6 var(--mono); text-transform: uppercase; letter-spacing: .12em; color: var(--accent); }
