@@ -2,13 +2,18 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import { LEFT_OUT } from "../scripts/latest.ts";
-import { esc, isSite, SITE, type Portfolio } from "../scripts/render.ts";
+import { LINE, PROJECT, SOURCE } from "../scripts/replay.ts";
+import { esc, isSite, SITE, splitClaims, type Portfolio } from "../scripts/render.ts";
 
 const data: Portfolio = JSON.parse(readFileSync("content/portfolio.json", "utf8"));
 const norm = (s: string) => s.replace(/\s+/g, " ").trim();
 // The side list's targets in page order: "Try it", then every project.
 const TARGETS = [...(data.try.length ? ["try"] : []), ...data.projects.map((p) => p.id)];
 const DAY = new Intl.DateTimeFormat("en-NZ", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+// Opens what the flagships fold away, by clicking, so it also holds with JavaScript off.
+const unfold = async (page: Page) => {
+  for (const summary of await page.locator("main details.fold > summary").all()) await summary.click();
+};
 const VIEWPORTS = [
   { width: 320, height: 640 },
   { width: 768, height: 1024 },
@@ -22,6 +27,7 @@ test.describe("without JavaScript", () => {
   test("every project, claim and profile link is on the page", async ({ page }) => {
     await page.goto("/");
     for (const p of data.projects) await expect(page.locator(`#${p.id} h3`)).toBeVisible();
+    await unfold(page);
     const text = norm(await page.locator("main").innerText());
     for (const p of data.projects) for (const c of p.claims) expect(text).toContain(norm(c.text));
     for (const l of data.links.filter((l) => !isSite(l.url))) {
@@ -127,11 +133,12 @@ test.describe("project visuals", () => {
   // build serves it as (the main one under the project's id, the next as id-2, and so on).
   const shown = data.projects.flatMap((p) => p.visuals.map((v, i) => ({ p, v, i, name: i ? `${p.id}-${i + 1}` : p.id })));
   const moving = shown.filter(({ v }) => v.url.endsWith(".gif"));
-  const at = (page: Page, { p, i }: { p: { id: string }; i: number }) => page.locator(`#${p.id} figure`).nth(i);
+  const at = (page: Page, { p, i }: { p: { id: string }; i: number }) => page.locator(`#${p.id} figure.figure`).nth(i);
   const loaded = (img: Locator) => img.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0);
 
   test("each is served by this site, sized, described, captioned, lazy, and in full view once scrolled to", async ({ page }) => {
     await page.goto("/");
+    await unfold(page);
     expect(shown.length).toBeGreaterThan(0);
     for (const item of shown) {
       const { v, name } = item;
@@ -153,6 +160,7 @@ test.describe("project visuals", () => {
   test("each holds its space before its file arrives, so nothing shifts when it does", async ({ page }) => {
     await page.route("**/visuals/**", () => {});
     await page.goto("/", { waitUntil: "domcontentloaded" });
+    await unfold(page);
     for (const item of shown) {
       const img = at(page, item).locator("img.visual");
       const [w, h] = [Number(await img.getAttribute("width")), Number(await img.getAttribute("height"))];
@@ -215,6 +223,7 @@ test.describe("project visuals", () => {
 
     test("nothing moves: no visual animates, and a GIF holds its first frame until played", async ({ page }) => {
       await page.goto("/");
+      await unfold(page);
       for (const item of shown) {
         const img = at(page, item).locator("img.visual");
         await img.scrollIntoViewIfNeeded();
@@ -238,6 +247,114 @@ test.describe("project visuals", () => {
         await expect(at(page, item).locator("button.play")).toBeHidden();
       }
     });
+  });
+});
+
+test.describe("the flagships", () => {
+  const flagships = data.projects.filter((p) => p.group === "flagship");
+
+  test("each leads with its pitch, a picture and its main results; the rest is one click away", async ({ page }) => {
+    await page.goto("/");
+    expect(flagships.length).toBeGreaterThan(0);
+    for (const p of flagships) {
+      const article = page.locator(`#${p.id}`);
+      const [shown, folded] = splitClaims(p);
+      expect(shown.length, p.id).toBeGreaterThan(0);
+      await expect(article.locator("> p:not(.byline)").first()).toHaveText(p.pitch as string);
+      const picture = await article.locator("> .replay, > .figures").first().boundingBox();
+      const results = await article.locator("> .claims").boundingBox();
+      expect(picture!.y, p.id).toBeLessThan(results!.y);
+      for (const c of shown) await expect(article.getByText(c.text)).toBeVisible();
+      for (const text of [p.card, ...folded.map((c) => c.text)]) await expect(article.locator(".fold").getByText(text)).toBeHidden();
+      await article.locator(".fold > summary").click();
+      for (const text of [p.card, ...folded.map((c) => c.text)]) await expect(article.locator(".fold").getByText(text)).toBeVisible();
+    }
+  });
+});
+
+test("on paper what a flagship folds away is printed, where the browser can style it", async ({ page }) => {
+  await page.emulateMedia({ media: "print" });
+  await page.goto("/");
+  test.skip(!(await page.evaluate(() => CSS.supports("selector(::details-content)"))), "no ::details-content here");
+  for (const p of data.projects.filter((p) => p.group === "flagship")) {
+    await expect(page.locator(`#${p.id} .fold`).getByText(p.card)).toBeVisible();
+  }
+});
+
+test.describe("the RECON scene", () => {
+  const PARTS = ".stage ol > li > div, .stage ul, .stamp";
+  const opacities = (page: Page) => page.locator(PARTS).evaluateAll((els) => els.map((e) => Number(getComputedStyle(e).opacity)));
+  const finished = async (page: Page) => {
+    await expect(page.locator(".stage")).toHaveCSS("position", "static");
+    expect(await opacities(page)).toEqual([1, 1, 1, 1, 1, 1]);
+    for (const li of await page.locator(".stage ol > li").all()) await expect(li).toBeVisible();
+  };
+  // Scrolls to a share of the stretch the scene plays over.
+  const play = async (page: Page, share: number) => {
+    await page.locator(".track").evaluate((t, share) => {
+      const box = t.getBoundingClientRect();
+      scrollTo(0, box.top + scrollY + (box.height - innerHeight) * share);
+    }, share);
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  };
+
+  test("it is a recorded line, with a link to the recording", async ({ page }) => {
+    await page.goto("/");
+    const scene = page.locator(`#${PROJECT} > .replay`);
+    await expect(scene).toContainText(LINE);
+    await expect(scene.locator("figcaption a")).toHaveAttribute("href", SOURCE);
+    await expect(scene.locator(".pick")).toHaveCount(1);
+  });
+
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 664 }, { width: 360, height: 640 }]) {
+    test(`it holds still in a ${viewport.width} x ${viewport.height} window while the steps appear in order`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.goto("/");
+      test.skip(!(await page.evaluate(() => CSS.supports("animation-timeline: view()"))), "no scroll-driven animations here");
+      const stage = page.locator(".stage");
+      let before = 0;
+      for (const [share, count] of [[0.12, 1], [0.45, 3], [0.65, 4], [0.84, 5]]) {
+        await play(page, share);
+        const now = await opacities(page);
+        expect(now.filter((o) => o === 1), `at ${share}`).toHaveLength(count);
+        expect(now.filter((o) => o === 0), `at ${share}`).toHaveLength(now.length - count);
+        const box = (await stage.boundingBox()) as { y: number; height: number };
+        expect(box.y).toBeGreaterThanOrEqual(0);
+        expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
+        if (before) expect(Math.abs(box.y - before)).toBeLessThan(1);
+        before = box.y;
+      }
+      await play(page, 1);
+      expect(await opacities(page)).toEqual([1, 1, 1, 1, 1, 1]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    });
+  }
+
+  test("a window too short to hold it shows the finished scene", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 500 });
+    await page.goto("/");
+    await finished(page);
+  });
+
+  test("on paper it is the finished scene", async ({ page }) => {
+    await page.emulateMedia({ media: "print" });
+    await page.goto("/");
+    await finished(page);
+  });
+
+  test.describe("with reduced motion", () => {
+    test.use({ reducedMotion: "reduce" });
+    // The page's own axe checks run at the top, where the scene's steps are still transparent.
+    for (const colorScheme of ["light", "dark"] as const) {
+      test(`${colorScheme}: it is the finished scene, nothing holds the page, and axe finds no violations in it`, async ({ page }) => {
+        await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+        await page.goto("/");
+        await finished(page);
+        await unfold(page);
+        const axe = await new AxeBuilder({ page }).include("#flagship ~ article").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+        expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
+      });
+    }
   });
 });
 

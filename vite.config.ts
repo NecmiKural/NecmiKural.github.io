@@ -1,16 +1,19 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { defineConfig, type Plugin } from "vite";
 import { fetchLatest, LEFT_OUT } from "./scripts/latest.ts";
-import { crawlerFiles, firstFrame, imageSize, renderPage, type Latest, type Portfolio, type Sizes } from "./scripts/render.ts";
+import { PROJECT, replayScene, SOURCE } from "./scripts/replay.ts";
+import { crawlerFiles, firstFrame, imageSize, renderPage, type Latest, type Portfolio, type Scenes, type Sizes } from "./scripts/render.ts";
 
 // Renders index.html from the vendored content file. The project visuals are fetched from their
 // repos at the pinned commit into public/visuals, so the site serves them itself; a GIF also
-// gets a still of its first frame, shown until it plays. The "Latest" strip is fetched too, and
+// gets a still of its first frame, shown until it plays. The recorded run behind the RECON scene
+// is fetched the same way, at its tag. The "Latest" strip is fetched too, and
 // left out (with a warning) when any of its requests fails.
 function portfolio(): Plugin {
   let data: Portfolio;
   let sizes: Sizes = {};
   let latest: Latest | null = null;
+  let scenes: Scenes = {};
   return {
     name: "portfolio",
     async buildStart() {
@@ -49,9 +52,12 @@ function portfolio(): Plugin {
           }),
       );
       sizes = Object.fromEntries(fetched);
+      const run = await fetch(SOURCE.replace("github.com", "raw.githubusercontent.com").replace("/blob/", "/"), { redirect: "error" });
+      if (!run.ok) throw new Error(`${SOURCE} returned ${run.status}`);
+      scenes = { [PROJECT]: replayScene(await run.json()) };
       latest = await fetchingLatest;
     },
-    transformIndexHtml: { order: "post", handler: (html) => renderPage(html, data, sizes, latest) },
+    transformIndexHtml: { order: "post", handler: (html) => renderPage(html, data, sizes, latest, scenes) },
     // robots.txt, sitemap.xml and llms.txt, from the same content as the page.
     generateBundle() {
       for (const [fileName, source] of Object.entries(crawlerFiles(data))) this.emitFile({ type: "asset", fileName, source });
