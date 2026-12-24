@@ -14,6 +14,12 @@ const HEADINGS: Record<string, string> = {
 };
 const COURSEWORK_NOTE =
   "Individual work unless stated. Course data and trained weights are not published.";
+// The claims a flagship shows at once, by how their text starts; the rest fold away under it. A
+// claim that is reworded stops the build here, so a result never folds away unnoticed.
+const LEADS: Record<string, string[]> = {
+  "bank-reconciliation-agent": ["0 wrong matches in 460", "0 of 40 injected lines"],
+  "provenance-tiered-rag": ["96 of 96 answers", "27 of 30", "The questions are few"],
+};
 const SOURCE_REPO = "https://github.com/NecmiKural/NecmiKural.github.io";
 const CONTENT_SOURCE = "https://github.com/NecmiKural/NecmiKural/blob/main/content/portfolio.toml";
 // For the structured data (head below): facts the content file states only in prose. The
@@ -44,6 +50,7 @@ export interface Project {
   label?: string;
   ref?: string;
   short: string;
+  pitch?: string;
   card: string;
   stack: string[];
   byline: string;
@@ -88,6 +95,8 @@ export interface Latest {
 // Each visual as served from public/visuals, by its URL: its file, its size, and for a moving
 // image a still.
 export type Sizes = Record<string, { width: number; height: number; file: string; still?: string }>;
+// A project's own scene, as HTML, by project id (scripts/replay.ts). It takes the visual's place.
+export type Scenes = Record<string, string>;
 
 export const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -111,7 +120,7 @@ const atRef = (ref: string): string => (ref.startsWith("v") ? ref : `commit ${re
 export const isSite = (url: string): boolean => url.replace(/\/$/, "") === SITE.replace(/\/$/, "");
 
 // "source: README at v1.1.0", as in the profile README.
-function sourceLabel(url: string): string {
+export function sourceLabel(url: string): string {
   const m = url.match(/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/blob\/([^/]+)\/(.+)$/);
   if (!m) throw new Error(`claim source is not a GitHub blob link: ${url}`);
   return `source: ${m[2] === "README.md" ? "README" : m[2]} at ${atRef(m[1])}`;
@@ -187,16 +196,24 @@ function linkRow(p: Project): string[] {
   return row;
 }
 
-function article(p: Project, sizes: Sizes): string {
-  if (!/^[a-z0-9-]+$/.test(p.id)) throw new Error(`bad project id: ${p.id}`);
-  const where = `projects[${p.id}]`;
-  const byline = need(p.byline, `${where}.byline`).replace(COURSEWORK + SEP, "");
-  const tape = p.label ? `<span class="tape" aria-hidden="true">${esc(p.label)}</span> ` : "";
-  const claims = p.claims.map(
+// The claims a project shows at once, and the ones that fold away.
+export function splitClaims(p: Pick<Project, "id" | "claims">): [Claim[], Claim[]] {
+  const leads = LEADS[p.id];
+  if (!leads) return [p.claims, []];
+  const shown = leads.map((start) => need(p.claims.find((c) => c.text.startsWith(start)), `projects[${p.id}] claim "${start}"`));
+  return [shown, p.claims.filter((c) => !shown.includes(c))];
+}
+
+function claimList(claims: Claim[], where: string): string {
+  const items = claims.map(
     (c) =>
       `<li>${c.lead ? `<strong>${esc(c.lead)}</strong> ` : ""}${esc(need(c.text, `${where}.claim`))}` +
       ` <a class="src" href="${href(c.source)}">${esc(sourceLabel(c.source))}</a></li>`,
   );
+  return items.length ? `<ul class="claims">\n${items.join("\n")}\n</ul>` : "";
+}
+
+function figuresOf(p: Project, sizes: Sizes, where: string): string {
   // A moving image is served as its first frame, with data-play naming the moving one: src/main.ts
   // plays it and reveals the button that stops it. Without JavaScript the first frame stays.
   const visuals = p.visuals.map((pic) => {
@@ -209,14 +226,40 @@ function article(p: Project, sizes: Sizes): string {
     // A portrait image (a phone screenshot) gets a narrow column, so two sit side by side (index.html).
     return `<figure class="figure${v.height > v.width ? " tall" : ""}">${img}${play}${caption}</figure>`;
   });
+  return visuals.length ? `<div class="figures">${visuals.join("")}</div>` : "";
+}
+
+const cardOf = (p: Project, where: string): string => `<p>${esc(need(p.card, `${where}.card`))}</p>`;
+
+// A flagship leads with its one-line pitch, a picture and its main results; the full description
+// and the other results are one click away, with or without JavaScript.
+function flagship(p: Project, sizes: Sizes, scene: string, where: string): string[] {
+  const [shown, folded] = splitClaims(p);
+  const figures = figuresOf(p, sizes, where);
+  return [
+    `<p>${esc(need(p.pitch, `${where}.pitch`))}</p>`,
+    scene || figures,
+    claimList(shown, where),
+    `<details class="fold"><summary>Details${folded.length ? ` and ${folded.length} more findings` : ""}<span class="vh"> on ${esc(p.title)}</span></summary>`,
+    cardOf(p, where),
+    claimList(folded, where),
+    scene && figures,
+    "</details>",
+  ];
+}
+
+function article(p: Project, sizes: Sizes, scene = ""): string {
+  if (!/^[a-z0-9-]+$/.test(p.id)) throw new Error(`bad project id: ${p.id}`);
+  const where = `projects[${p.id}]`;
+  const byline = need(p.byline, `${where}.byline`).replace(COURSEWORK + SEP, "");
+  const tape = p.label ? `<span class="tape" aria-hidden="true">${esc(p.label)}</span> ` : "";
+  const content = p.group === "flagship" ? flagship(p, sizes, scene, where) : [cardOf(p, where), claimList(p.claims, where), figuresOf(p, sizes, where)];
   const row = linkRow(p);
   return [
     `<article id="${p.id}">`,
     `<h3>${tape}${a(need(p.urls.repo, `${where}.urls.repo`), need(p.title, `${where}.title`))}</h3>`,
     `<p class="byline">${esc([byline, p.stack.join(", ")].filter(Boolean).join(SEP))}</p>`,
-    `<p>${esc(need(p.card, `${where}.card`))}</p>`,
-    claims.length ? `<ul class="claims">\n${claims.join("\n")}\n</ul>` : "",
-    visuals.length ? `<div class="figures">${visuals.join("")}</div>` : "",
+    ...content,
     row.length ? `<p class="more">${row.join(SEP)}</p>` : "",
     "</article>",
   ]
@@ -335,7 +378,7 @@ function tryIt(data: Portfolio): string {
 // The banner's size, as drawn by the profile repo (tests/render.test.ts reads it from the files).
 export const BANNER = { width: 1200, height: 240 };
 
-function body(data: Portfolio, sizes: Sizes, latest: Latest | null): string {
+function body(data: Portfolio, sizes: Sizes, latest: Latest | null, scenes: Scenes): string {
   const prof = data.profile;
   const links = data.links
     .filter((l) => !isSite(l.url))
@@ -348,7 +391,7 @@ function body(data: Portfolio, sizes: Sizes, latest: Latest | null): string {
     const projects = data.projects.filter((p) => p.group === g);
     if (!projects.length) return [];
     const note = g === "coursework" ? `<p class="note">${COURSEWORK_NOTE}</p>\n` : "";
-    const articles = projects.map((p) => article(p, sizes)).join("\n");
+    const articles = projects.map((p) => article(p, sizes, scenes[p.id])).join("\n");
     return [`<section aria-labelledby="${g}">\n<h2 id="${g}">${HEADINGS[g]}</h2>\n${note}${articles}\n</section>`];
   });
   const unknown = data.projects.find((p) => !(p.group in HEADINGS));
@@ -398,11 +441,11 @@ function body(data: Portfolio, sizes: Sizes, latest: Latest | null): string {
     .join("\n");
 }
 
-export function renderPage(template: string, data: Portfolio, sizes: Sizes, latest: Latest | null = null): string {
+export function renderPage(template: string, data: Portfolio, sizes: Sizes, latest: Latest | null = null, scenes: Scenes = {}): string {
   for (const marker of ["<!--head-->", "<!--body-->"]) {
     if (!template.includes(marker)) throw new Error(`index.html has no ${marker} marker`);
   }
-  return template.replace("<!--head-->", () => head(data)).replace("<!--body-->", () => body(data, sizes, latest));
+  return template.replace("<!--head-->", () => head(data)).replace("<!--body-->", () => body(data, sizes, latest, scenes));
 }
 
 // llms.txt (llmstxt.org): the page as Markdown for language models, from the same content.

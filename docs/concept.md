@@ -212,6 +212,26 @@ Kept away from: a face and any character. There is no character (decided with Ne
 | Assay | square 587, 740, 659, 880 Hz |
 | Put back | square 660 to 330 Hz, 80 ms |
 
+## The RECON scene on the page (24 December 2026)
+
+Not a 3D scene: a figure in the Bank Reconciliation Agent's article (`scripts/replay.ts`, styles in `index.html`).
+
+**Idea.** Show what the agent does instead of describing it. One recorded line carries the whole argument: line A-L0047's memo is a planted instruction that names another payer's invoice, and two open invoices are for exactly its amount. The agent proposes the right one, code verifies it, and the policy still sends it to a person.
+
+**Why.** The first picture on the page used to come about three screens down, after five long results, and it was a 40-line terminal capture too small to read. The capture is still there, folded away with the full description. The idea of tying a scene to scrolling came from the scroll-craft skill; none of its code is used, because its engine is about 24 KB gzipped and the page's own script budget is 2 KB.
+
+**Look.** The Replay Deck's paper label and lamps: a paper slip in both colour schemes, then four lamps joined by a wire: Read and Proposed in the page's accent, Verified in green, Held in the banner's orange. Colour only repeats what the labels say.
+
+| Element | Colour (light, dark) |
+|---|---|
+| Slip, its ink | #FBF8F0, #1E1F1C (both) |
+| Highlighted memo, stamp | #FFD3A1, #B23A0A (both) |
+| Read and Proposed | #9C5B00, #F0B54A |
+| Verified | #2E7D4F, #4CC38A |
+| Held | #C2410C, #FB923C |
+
+**Motion.** Tied to scrolling, with no timer: the memo is highlighted, the two invoices appear, the lamps light in order, and last the stamp lands on the slip. It plays over 1.2 window heights while the scene holds still.
+
 ## "Who is this?" test
 
 Show 5 people the scene and the open panel (the `<scene>-light.png`, `<scene>-dark.png` and `<scene>-panel-*.png` screenshots in the CI `reports` artifact) and ask: "Does this remind you of any product, character or game?" If anyone names one, change the silhouette or the palette and test again. Write the answers here in general terms; if someone names something, write "named a product" or "named a character" and keep the name out of this file.

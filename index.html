@@ -104,6 +104,75 @@ h3 { font-size: 1.35rem; line-height: 1.25; margin: 0; }
   }
 }
 @keyframes rise { from { opacity: 0; transform: translateY(1.25rem) scale(.98); } }
+/* The RECON scene (scripts/replay.ts): a bank line on a paper slip, and four lamps for what happens
+   to it. This is the finished picture, which is all there is without scroll-driven animations. */
+.replay { --go: #9c5b00; --ok: #2e7d4f; --hold: #c2410c; margin: 1.5rem 0; }
+.slip { padding: .9rem 1.1rem; background: #fbf8f0; color: #1e1f1c; border: 1px solid var(--rule); border-radius: 4px; box-shadow: 0 6px 18px -10px rgb(0 0 0 / .45); font: .85rem/1.55 var(--mono); }
+.slip p { margin: 0; }
+.slip p:first-child, .slip .sum { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; }
+.slip p:first-child { font-size: .75rem; color: #5b5a52; }
+.slip .sum { margin: .2rem 0 .4rem; font-size: 1.1rem; font-weight: 700; }
+.slip mark { color: inherit; background: linear-gradient(#ffd3a1, #ffd3a1) no-repeat 0 0 / 100% 100%; }
+.stamp { display: block; width: fit-content; margin: .5rem 0 0 auto; padding: .1rem .6rem; border: 2px solid; border-radius: 3px; color: #b23a0a; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; transform: rotate(-3deg); transform-origin: 100% 50%; }
+.stage ol, .stage ul { list-style: none; margin: 0; padding: 0; }
+.stage ol { margin-top: 1.1rem; }
+.stage ol > li { position: relative; display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: .75rem; padding-bottom: .9rem; --lamp: var(--go); }
+.stage ol > li:nth-child(3) { --lamp: var(--ok); }
+.stage ol > li:nth-child(4) { --lamp: var(--hold); padding-bottom: 0; }
+.stage li > b { font-size: .8rem; line-height: 1.6rem; font-family: var(--mono); }
+.stage ol > li > b::before { content: ""; display: inline-block; box-sizing: border-box; width: .8rem; height: .8rem; margin-right: .55rem; vertical-align: -.08rem; border: 2px solid var(--lamp); border-radius: 50%; background: var(--lamp); }
+.stage ol > li:not(:last-child)::after { content: ""; position: absolute; left: calc(.4rem - 1px); top: 1.35rem; bottom: -.25rem; width: 2px; background: var(--lamp); transform-origin: top; }
+.stage li p { margin: 0; font-size: .95rem; line-height: 1.6rem; text-wrap: pretty; }
+.stage ul { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
+.stage ul li { flex: 1 1 13rem; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 .75rem; padding: .3rem .65rem; border: 2px solid var(--rule); border-radius: 4px; font: .75rem/1.6 var(--mono); color: var(--muted); }
+.stage ul li > b { flex: 1 0 100%; font-size: .75rem; line-height: inherit; }
+.stage ul .pick { border-color: var(--go); color: var(--fg); }
+.replay figcaption { margin-top: .9rem; color: var(--muted); font-size: .85rem; }
+@media (prefers-color-scheme: dark) { .replay { --go: #f0b54a; --ok: #4cc38a; --hold: #fb923c; } }
+@media (max-width: 599px) {
+  .slip { padding: .6rem .8rem; font-size: .75rem; }
+  .slip .sum { margin-block: .1rem .2rem; font-size: 1rem; }
+  .stamp { margin-top: .3rem; }
+  .stage ol { margin-top: .8rem; }
+  .stage ol > li { grid-template-columns: 5.6rem minmax(0, 1fr); gap: .5rem; padding-bottom: .6rem; }
+  .stage li > b, .stage li p { font-size: .85rem; line-height: 1.35rem; }
+  .stage li > b { font-size: .75rem; }
+  .stage ul { gap: .35rem; margin-top: .35rem; }
+  .stage ul li { flex-basis: 100%; padding-block: .1rem; }
+  .stage ul li > b { flex: none; }
+  .stage ul li > span:last-child { display: none; } /* both are the amount on the slip */
+}
+/* Where the browser can tie an animation to scrolling, the slip holds still in the window while the
+   lamps light one by one and the stamp lands. Only in the page, not in the copy in the 3D panel, and
+   not in a window too small to hold the scene. */
+@media screen and (prefers-reduced-motion: no-preference) and (min-height: 40rem) and (min-width: 22.5rem) {
+  @supports (animation-timeline: view()) {
+    main .track { view-timeline: --run block; }
+    main .track::after { content: ""; display: block; height: 120vh; } /* the scroll it plays over */
+    main .stage { position: sticky; top: clamp(1rem, 100vh - 42rem, 6rem); }
+    main .stage :is(mark, .stamp, li > div, li > div > ul), main .stage ol > li > b::before, main .stage ol > li::after {
+      animation: show linear both; animation-timeline: --run; animation-range: var(--from) var(--to);
+    }
+    main .stage ol > li > b::before { animation-name: lamp; }
+    main .stage ol > li::after { animation-name: wire; }
+    main .stage mark { animation-name: sweep; --from: entry 80%; --to: contain 6%; }
+    main .stage .stamp { animation-name: stamp; --from: contain 86%; --to: contain 94%; }
+    main .stage ol > li:nth-child(1) { --from: entry 80%; --to: contain 6%; }
+    main .stage ol > li:nth-child(2) { --from: contain 16%; --to: contain 26%; }
+    main .stage ol > li:nth-child(2) ul { --from: contain 30%; --to: contain 40%; }
+    main .stage ol > li:nth-child(3) { --from: contain 50%; --to: contain 60%; }
+    main .stage ol > li:nth-child(4) { --from: contain 72%; --to: contain 82%; }
+  }
+}
+@keyframes show { from { opacity: 0; transform: translateY(.5rem); } }
+@keyframes lamp { from { background: transparent; } }
+@keyframes wire { from { transform: scaleY(0); } }
+@keyframes sweep { from { background-size: 0 100%; } }
+@keyframes stamp { from { opacity: 0; transform: rotate(-10deg) scale(1.6); } }
+/* A flagship's full description and its other results. */
+.fold > summary { cursor: pointer; width: fit-content; color: var(--link); font-weight: 600; }
+.fold > summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+@media print { .fold::details-content { content-visibility: visible; block-size: auto; } }
 .more { margin: .75rem 0 0; }
 #power-row p { margin: 0 0 .5rem; }
 #power {
