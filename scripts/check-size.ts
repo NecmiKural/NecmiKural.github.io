@@ -20,6 +20,13 @@ const scripts = [...page.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)].map((m) => 
 const js = scripts.reduce((sum, src) => sum + gz(readFileSync(`dist/${src.replace(/^\.?\//, "")}`)), 0);
 if (js > 2 * KB) problems.push(`entry JS is ${js} B gzip, over 2 KB`);
 
+// Scroll mode, a page of its own: its HTML and its one script.
+const isScroll = (f: string) => f.startsWith("scroll-");
+const scrollHtml = gz(readFileSync("dist/scroll.html"));
+const scrollJs = readdirSync("dist/assets").filter((f) => f.endsWith(".js") && isScroll(f)).reduce((sum, f) => sum + gz(readFileSync(`dist/assets/${f}`)), 0);
+if (scrollHtml > 16 * KB) problems.push(`dist/scroll.html is ${scrollHtml} B gzip, over 16 KB`);
+if (!scrollJs || scrollJs > 3 * KB) problems.push(`scroll mode's JS is ${scrollJs} B gzip, not between 1 B and 3 KB`);
+
 // 3D mode with one scene: every other chunk (the engine with three, shared code) plus that scene's
 // own chunk, named after its file in src/scenes. 180 KB gzip is the target, 200 KB the limit.
 const entry = new Set(scripts.map((src) => basename(src)));
@@ -29,7 +36,7 @@ const webmcp = readdirSync("dist/assets").filter((f) => f.endsWith(".js") && isW
 const webmcpSize = webmcp.reduce((sum, c) => sum + gz(readFileSync(`dist/assets/${c}`)), 0);
 if (webmcp.length !== 1) problems.push(`expected one WebMCP chunk, found ${webmcp.length}`);
 if (webmcpSize > 16 * KB) problems.push(`the WebMCP chunk is ${webmcpSize} B gzip, over 16 KB`);
-const chunks = readdirSync("dist/assets").filter((f) => f.endsWith(".js") && !entry.has(f) && !isWebmcp(f));
+const chunks = readdirSync("dist/assets").filter((f) => f.endsWith(".js") && !entry.has(f) && !isWebmcp(f) && !isScroll(f));
 const scenes = readdirSync("src/scenes").filter((f) => f.endsWith(".ts")).map((f) => f.slice(0, -3));
 const sceneOf = (chunk: string) => scenes.find((s) => chunk.startsWith(`${s}-`));
 const modes = scenes.map((scene) => {
@@ -55,6 +62,6 @@ if (w !== 1200 || h !== 630) problems.push(`og.png is ${w}x${h}, not 1200x630`);
 for (const p of problems) console.error(p);
 console.log(
   `check-size: index.html ${gz(html)} B gzip, entry JS ${js} B gzip, 3D mode (${modes.join(", ")}) gzip, WebMCP ${webmcpSize} B gzip,` +
-    ` visuals ${visuals.length} files ${allVisuals} B, og.png ${w}x${h}`,
+    ` scroll.html ${scrollHtml} B gzip, scroll JS ${scrollJs} B gzip, visuals ${visuals.length} files ${allVisuals} B, og.png ${w}x${h}`,
 );
 process.exit(problems.length ? 1 : 0);

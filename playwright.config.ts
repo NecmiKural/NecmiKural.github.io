@@ -1,9 +1,9 @@
 import { defineConfig, devices } from "@playwright/test";
 
-// Tests the built site (npm run build first). The HTML page in Chromium, Firefox and WebKit;
+// Tests the built site (npm run build first). The HTML page and scroll mode in Chromium, Firefox and WebKit;
 // 3D mode in Chromium with WebGL rendered in software, so it runs the same on CI machines without
 // a GPU. (Software rendering cannot capture the tall full-page screenshots, hence two projects.)
-const html = /site\.spec\.ts/;
+const html = /(site|scroll)\.spec\.ts/;
 export default defineConfig({
   testDir: "tests",
   forbidOnly: !!process.env.CI,

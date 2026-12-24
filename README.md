@@ -33,8 +33,8 @@ npm ci
 npm run dev            # local server
 npm run build          # dist/, fetches the visuals
 npm run check          # types and the copy check over the repo and dist/
-npm run size           # budgets: index.html under 20 KB gzip, entry JS under 2 KB, 3D mode under 200 KB per scene, each visual under 512 KB and all under 3 MB, og.png 1200x630
-npm test               # Playwright: the page in Chromium, Firefox and WebKit; 3D mode in Chromium
+npm run size           # budgets: index.html under 20 KB gzip, entry JS under 2 KB, scroll.html under 16 KB and its JS under 3 KB, 3D mode under 200 KB per scene, each visual under 512 KB and all under 3 MB, og.png 1200x630
+npm test               # Playwright: the page and scroll mode in Chromium, Firefox and WebKit; 3D mode in Chromium
 npx lhci autorun       # Lighthouse, mobile
 npm run og             # redraw public/og.png after the name, headline or flagships change
 npm run sync-content   # copy the content file and icons from the profile repo
@@ -50,6 +50,10 @@ The project list is plain links to the articles (`scripts/render.ts`), so it wor
 
 Design notes, colours, sound motifs and the "who is this?" test log are in [docs/concept.md](docs/concept.md).
 
+## Scroll mode
+
+`scroll.html` is a second page, reached by the "Open in scroll mode" link: the recorded run of the Bank Reconciliation Agent as a printout that prints as you scroll, one held line for the visitor to sign, the RAG project's recorded answers, every other project, and a prompt that takes a project's name. `scripts/scroll.ts` builds it from the content file, the same recording as the scene on the main page, and the text inside two of the project pictures; the build stops if one of them no longer says what the page says. `src/scroll.ts` is its only script (under 3 KB gzip), and without it the page is the finished printout. On GitHub Pages it is also at `/scroll`.
+
 ## CI (`.github/workflows/site.yml`)
 
 On every push, pull request and weekly:
@@ -58,6 +62,7 @@ On every push, pull request and weekly:
 - Playwright: with JavaScript off, every project, claim and profile link is on the page and the hero's two links reach their sections; the heading is the name and role in text, with the banner, in both colour schemes; for crawlers, the raw HTML (no script run) has the name, the role and every project, its JSON-LD parses and names the person and the selected projects, and `robots.txt`, `sitemap.xml` and `llms.txt` are served, with every project, demo and profile linked from `llms.txt`; "Try it" lists every item with its project; each flagship leads with its pitch, picture and main results, and the rest opens with a click; the RECON scene holds still and plays its steps in order, and is the finished picture with reduced motion, on paper and in a short window; with a stand-in `document.modelContext` the three WebMCP tools are registered and answer from the content, and without one nothing is fetched for them; the "Latest" strip, when present, has real dates and links; at 320, 768, 1024 and 1440 px in light and dark, nothing overflows, the intro is above the fold and axe finds no WCAG 2.2 AA violations;
 - Playwright, 3D mode (Chromium, WebGL in software): nothing opens or loads on its own; on a phone the button is large and works; for every scene: every project opens from the rail by keyboard and Escape steps back out; the focus order; no model, image or font requests; no frames while idle (the Lab: a slow ambient animation that rests in a hidden tab and with low power, and none with reduced motion); reduced motion; sound off by default; no WebGL 2 and a lost context; axe with the deck and a project open;
 - Playwright, the project list: with JavaScript off it opens and links to every project in page order; on a wide screen it sits beside the content, every link reaches its project and stays in view, and the project reached is marked; on a phone it is one line until opened;
+- Playwright, scroll mode: with JavaScript off and with reduced motion the whole printout is there; the rows print as the page scrolls and the totals match them; each of the three signing keys; the prompt; the keyboard; print; no overflow from 320 px up, no request to another site; axe;
 - Lighthouse mobile: Performance 95 or more, Accessibility, Best Practices and SEO 100;
 - lychee finds no broken links. LinkedIn is skipped because it blocks bots. github.com is skipped because it answers a runner's burst of requests with 503; the profile repo's `check --online` verifies those links with a token.
 

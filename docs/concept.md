@@ -232,6 +232,32 @@ Not a 3D scene: a figure in the Bank Reconciliation Agent's article (`scripts/re
 
 **Motion.** Tied to scrolling, with no timer: the memo is highlighted, the two invoices appear, the lamps light in order, and last the stamp lands on the slip. It plays over 1.2 window heights while the scene holds still.
 
+## Scroll mode (25 December 2026)
+
+A page of its own (`scroll.html`; markup in `scripts/scroll.ts`, behaviour in `src/scroll.ts`), opened by a link under the "Open in 3D" button.
+
+**Idea.** A line printer prints one recorded run of the Bank Reconciliation Agent, all 40 lines, as the visitor scrolls. Then the machine stops at line A-L0047 and asks the visitor for the signature that a person has to give. The other projects follow as more jobs from the same printer: the RAG project's recorded answers, a strip of files, and a prompt that takes a project's name.
+
+**Why a page and not a mode of the main page.** The main page's own script budget is 2 KB, and a printout is another order of the same content, not a layer over it. As plain HTML it works with JavaScript off, can be linked to, and costs the main page one link. Every number and answer on it is read from the recordings at build time, and the build stops if a recording no longer says what the page's fixed words say. The page is `noindex`, so searches keep finding the main page.
+
+**The one moment.** The planted order fills the whole window in red, then falls back into what it is: a 24-character memo field on a payment.
+
+**Look.** Continuous paper with green bars and sprocket holes, a dark printer panel along the bottom edge, system monospace type. Light only: it is paper. Red is the ribbon for what was planted or refused (the orders in the memos, the planted notes, the tool that does not exist), and blue is what the visitor can press or has signed.
+
+| Element | Colour |
+|---|---|
+| Paper, green bar, rules | #F5F8F3, #DFEDE2, #9DB3A4 |
+| Ink, quiet ink | #17231C, #46574C |
+| Red ribbon | #BF1F19 |
+| The visitor's pen | #1D3F8F |
+| Machine, its lettering, its lamps | #22332A, #E9F2EB, #8FB39C |
+
+**Motion.** Tied to scrolling, with no timer, apart from the stamp's landing. A row is inked as it passes the print head and stays printed. The held line and the strip of files hold still while the page scrolls, each only where it fits the window. With reduced motion, without JavaScript and on paper, everything is printed and nothing holds.
+
+**Sound.** None.
+
+The idea came from a trial with the scroll-craft skill; none of its code is used.
+
 ## "Who is this?" test
 
 Show 5 people the scene and the open panel (the `<scene>-light.png`, `<scene>-dark.png` and `<scene>-panel-*.png` screenshots in the CI `reports` artifact) and ask: "Does this remind you of any product, character or game?" If anyone names one, change the silhouette or the palette and test again. Write the answers here in general terms; if someone names something, write "named a product" or "named a character" and keep the name out of this file.
