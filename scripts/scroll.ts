@@ -239,7 +239,8 @@ ${studied.length ? `<article class="file list"><h3>Coursework, University of Wai
 </section>`;
 }
 
-// ---- the prompt: what can be typed is the list of options, which src/scroll.ts reads
+// ---- the prompt: what can be typed is the list of options, which src/scroll.ts reads. The input
+// does not offer them itself: with its suggestions open, Safari keeps the first Enter.
 
 function promptJob(data: Portfolio, rows: number): string {
   const contacts = data.links.filter((l) => !isSite(l.url));
@@ -257,7 +258,7 @@ function promptJob(data: Portfolio, rows: number): string {
 </dl>
 <form id="ask">
 <label for="cmd">Type a project name, or email, cv, github, linkedin</label>
-<div class="ask"><span aria-hidden="true">&#62;</span><input id="cmd" name="cmd" list="names" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go"></div>
+<div class="ask"><span aria-hidden="true">&#62;</span><input id="cmd" name="cmd" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go"></div>
 <datalist id="names">${options.join("")}</datalist>
 </form>
 <p class="replies" id="reply" aria-live="polite"></p>

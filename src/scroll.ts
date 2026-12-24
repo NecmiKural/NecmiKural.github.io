@@ -101,9 +101,12 @@ const slide = () => {
   if (pinned(files)) strip.style.transform = `translateX(${-sideways() * clamp((progress(files) - EDGE) / (1 - 2 * EDGE))}px)`;
 };
 
-// A key or a project reached by Tab before it has come into view brings the page to it.
+// A key or a project reached by Tab before it has come into view brings the page to it, at once:
+// Safari's own scroll to the focused element would stop a smooth one halfway.
 one(".sign").addEventListener("focusin", () => {
-  if (pinned(held) && progress(held) < SIGNED_FROM) held.scrollIntoView({ behavior: "smooth" }); // to its scroll margin
+  if (!pinned(held) || progress(held) >= SIGNED_FROM) return;
+  held.scrollIntoView(); // to its scroll margin
+  paint();
 });
 strip.addEventListener("focusin", (e) => {
   const target = e.target as Element;
@@ -112,7 +115,8 @@ strip.addEventListener("focusin", (e) => {
   if (box.left >= 0 && box.right <= root.clientWidth) return;
   const left = box.left - strip.getBoundingClientRect().left - (root.clientWidth - box.width) / 2;
   const p = EDGE + clamp(left / sideways()) * (1 - 2 * EDGE);
-  scrollTo({ top: files.offsetTop + travel(files) * p, behavior: "smooth" });
+  scrollTo(0, files.offsetTop + travel(files) * p);
+  paint();
 });
 
 // ---- the visitor's signature
