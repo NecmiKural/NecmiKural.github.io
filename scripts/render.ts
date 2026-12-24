@@ -100,7 +100,7 @@ export type Scenes = Record<string, string>;
 
 export const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-function need<T>(value: T | null | undefined, where: string): T {
+export function need<T>(value: T | null | undefined, where: string): T {
   if (value === undefined || value === null || value === "") throw new Error(`missing ${where}`);
   return value;
 }
@@ -268,7 +268,7 @@ function article(p: Project, sizes: Sizes, scene = ""): string {
 }
 
 // The page title and the text of its heading.
-const titleOf = (data: Portfolio): string => `${need(data.profile.name, "profile.name")}, ${ROLE}`;
+export const titleOf = (data: Portfolio): string => `${need(data.profile.name, "profile.name")}, ${ROLE}`;
 
 // Education, location and availability, joined into one line as in the profile README; an empty
 // field is skipped.
@@ -426,9 +426,11 @@ function body(data: Portfolio, sizes: Sizes, latest: Latest | null, scenes: Scen
     `<ul class="links">\n${links.join("\n")}\n</ul>`,
     // In place from the first paint, so showing it shifts nothing; a noscript style in index.html
     // hides it when JavaScript is off.
-    `<div id="power-row"><p><button id="power" type="button">Open in 3D</button>` +
+    `<div id="power-row"><p><button id="power" class="mode" type="button">Open in 3D</button>` +
       ` <span class="note">The same projects in a 3D scene.</span></p>` +
       `<p id="power-status" class="note" role="status"></p></div>`,
+    `<p id="scroll-row"><a class="mode" href="scroll.html">Open in scroll mode</a>` +
+      ` <span class="note">A recorded agent run, printed as you scroll. One line needs your signature.</span></p>`,
     latestStrip(latest),
     `<p class="note">${esc(need(prof.provenance, "profile.provenance"))}</p>`,
     "</header>",

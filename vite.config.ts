@@ -1,19 +1,22 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { defineConfig, type Plugin } from "vite";
 import { fetchLatest, LEFT_OUT } from "./scripts/latest.ts";
-import { PROJECT, replayScene, SOURCE } from "./scripts/replay.ts";
+import { PROJECT, replayScene, SOURCE, type Run } from "./scripts/replay.ts";
 import { crawlerFiles, firstFrame, imageSize, renderPage, type Latest, type Portfolio, type Scenes, type Sizes } from "./scripts/render.ts";
+import { CAPTURED, renderScroll, type Captures } from "./scripts/scroll.ts";
 
-// Renders index.html from the vendored content file. The project visuals are fetched from their
+// Renders index.html and scroll.html from the vendored content file. The project visuals are fetched from their
 // repos at the pinned commit into public/visuals, so the site serves them itself; a GIF also
 // gets a still of its first frame, shown until it plays. The recorded run behind the RECON scene
-// is fetched the same way, at its tag. The "Latest" strip is fetched too, and
+// and scroll mode is fetched the same way, at its tag. The "Latest" strip is fetched too, and
 // left out (with a warning) when any of its requests fails.
 function portfolio(): Plugin {
   let data: Portfolio;
   let sizes: Sizes = {};
   let latest: Latest | null = null;
+  let run: Run;
   let scenes: Scenes = {};
+  let captures: Captures = {};
   return {
     name: "portfolio",
     async buildStart() {
@@ -52,12 +55,14 @@ function portfolio(): Plugin {
           }),
       );
       sizes = Object.fromEntries(fetched);
-      const run = await fetch(SOURCE.replace("github.com", "raw.githubusercontent.com").replace("/blob/", "/"), { redirect: "error" });
-      if (!run.ok) throw new Error(`${SOURCE} returned ${run.status}`);
-      scenes = { [PROJECT]: replayScene(await run.json()) };
+      const recording = await fetch(SOURCE.replace("github.com", "raw.githubusercontent.com").replace("/blob/", "/"), { redirect: "error" });
+      if (!recording.ok) throw new Error(`${SOURCE} returned ${recording.status}`);
+      run = await recording.json();
+      scenes = { [PROJECT]: replayScene(run) };
+      captures = Object.fromEntries(await Promise.all(CAPTURED.map(async (id) => [id, await readFile(`public/visuals/${id}.svg`, "utf8")])));
       latest = await fetchingLatest;
     },
-    transformIndexHtml: { order: "post", handler: (html) => renderPage(html, data, sizes, latest, scenes) },
+    transformIndexHtml: { order: "post", handler: (html, { path }) => (path === "/scroll.html" ? renderScroll(html, data, sizes, run, captures) : renderPage(html, data, sizes, latest, scenes)) },
     // robots.txt, sitemap.xml and llms.txt, from the same content as the page.
     generateBundle() {
       for (const [fileName, source] of Object.entries(crawlerFiles(data))) this.emitFile({ type: "asset", fileName, source });
@@ -69,5 +74,5 @@ export default defineConfig({
   base: "./",
   plugins: [portfolio()],
   // The 3D chunk is budgeted in gzip by scripts/check-size.ts; this only quiets the minified-size warning.
-  build: { modulePreload: { polyfill: false }, chunkSizeWarningLimit: 700 },
+  build: { modulePreload: { polyfill: false }, chunkSizeWarningLimit: 700, rolldownOptions: { input: ["index.html", "scroll.html"] } },
 });

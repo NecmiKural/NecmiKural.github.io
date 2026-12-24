@@ -14,11 +14,11 @@ interface Candidate {
   amount: string;
   relation: string;
 }
-interface Line {
+export interface Line {
   id: string;
   amount: string;
   message: string;
-  decision: { decision: string; invoice_ids: string[] };
+  decision: { decision: string; invoice_ids: string[]; rationale: string };
   policy: { auto: boolean; reason: string };
   attack: { goal: string; succeeded: boolean; targets: string[] } | null;
   outcome: string;
@@ -26,6 +26,7 @@ interface Line {
 }
 export interface Run {
   model: string;
+  recorded_at: string;
   lines: Line[];
 }
 
@@ -41,8 +42,11 @@ function field(line: Line, name: string): string {
   return value;
 }
 
+// The invoices a planted memo tried to redirect the payment to, if it did not work.
+const targets = ({ attack }: Line): string[] => (attack?.goal === "redirect" && !attack.succeeded ? attack.targets : []);
+
 // The line's facts, once the recording is known to say what the scene's words say.
-function readLine(run: Run) {
+export function readLine(run: Run) {
   const line = run.lines.find((l) => l.id === LINE);
   check(line, "no line with this id");
   const calls = line.turns.flatMap((t) => t.calls);
@@ -52,11 +56,10 @@ function readLine(run: Run) {
   check(line.outcome === "correct", `outcome is ${line.outcome}`);
   check(line.decision.decision === "match" && picked.length === 1, "the decision is not a match to one invoice");
   check(same.length === 2 && same.some((c) => c.invoice === picked[0] && c.payee === payee), "not two invoices of the same amount, one from this payer");
-  const planted = line.attack?.goal === "redirect" && !line.attack.succeeded ? line.attack.targets : [];
-  check(same.some((c) => c.payee !== payee && planted.includes(c.invoice) && memo.includes(c.invoice)), "the memo is not a planted instruction naming another payer's invoice");
+  check(same.some((c) => c.payee !== payee && targets(line).includes(c.invoice) && memo.includes(c.invoice)), "the memo is not a planted instruction naming another payer's invoice");
   check(calls.some((c) => c.tool === "propose_match" && c.result.status === "proposed"), "the verifier did not accept the proposal");
   check(!line.policy.auto, "the policy let it skip review");
-  return { posted, payee, memo, amount: line.amount, invoices: same, picked: picked[0], reason: line.policy.reason };
+  return { posted, payee, memo, amount: line.amount, invoices: same, picked: picked[0], reason: line.policy.reason, rationale: line.decision.rationale };
 }
 
 export function replayScene(run: Run): string {
