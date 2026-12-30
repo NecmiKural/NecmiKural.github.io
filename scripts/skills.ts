@@ -20,7 +20,7 @@ export const SUMMARY = "Software engineer in New Zealand. Backends in C# and .NE
 export const SKILLS: Skill[] = [
   {
     id: "backend", name: "Backend", ground: "#cfe0f8", ink: "#12306f",
-    lead: "I build backends in C# and .NET. For the past year I have been the only developer of a finance platform with about 240 API endpoints and 2,000 automated tests.",
+    lead: "I build backends in C# and .NET. For the past year I have been the only developer of a finance platform with about 250 API endpoints and 3,200 automated tests.",
     text: ["It runs on ASP.NET Core, with live updates and scheduled jobs. I am moving its databases from SQL Server to PostgreSQL."],
     tools: "C#, ASP.NET Core, Entity Framework Core, Dapper, SQL Server, PostgreSQL, SignalR, Hangfire, Java",
     projects: ["m365-copilot-proxy"],
