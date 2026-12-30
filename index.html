@@ -29,7 +29,7 @@
 @media (prefers-color-scheme: dark) { :root { --lift: #000 38%; } }
 *, ::before, ::after { box-sizing: border-box; }
 html, section, [data-on] { --plate: color-mix(in srgb, var(--ground), var(--lift)); --line: color-mix(in srgb, var(--ground), var(--ink) 28%); }
-html { background: var(--ground); color: var(--ink); font: 400 1.0625rem/1.55 var(--sans); -webkit-text-size-adjust: 100%; }
+html { background: var(--ground); color: var(--ink); font: 400 106.25%/1.55 var(--sans); -webkit-text-size-adjust: 100%; }
 body { margin: 0; }
 h1, h2, h3, p, ul, ol, figure { margin: 0; }
 ul, ol { padding: 0; list-style: none; }
@@ -176,7 +176,8 @@ section > p.latest { margin-top: 3rem; }
 /* Wide: the skills stay in view on the left, the work scrolls on the right, and the page takes the
    colours of the skill being read (src/main.ts). */
 @media screen and (min-width: 961px) {
-  html { font-size: 1.125rem; transition: --ground .5s, --ink .5s; }
+  /* In %, not rem: while a transition runs on html, Safari takes rem there from the last frame's size and the text keeps growing. */
+  html { font-size: 112.5%; transition: --ground .5s, --ink .5s; }
   body { display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 13fr); gap: 0 clamp(2rem, 5vw, 6rem); max-width: 100rem; margin-inline: auto; padding-inline: clamp(2rem, 4vw, 4rem); }
   header { margin-left: -.5rem; padding-left: .5rem; position: sticky; top: 0; height: 100vh; height: 100svh; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; padding-block: min(2.6rem, 5svh) min(2.2rem, 4svh); }
   header nav { margin-block: auto; padding-block: .5rem; }

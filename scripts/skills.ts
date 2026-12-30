@@ -49,7 +49,7 @@ export const SKILLS: Skill[] = [
   {
     id: "machine-learning", name: "Machine learning", ground: "#c3ebe6", ink: "#0a4a4a",
     lead: "A Postgraduate Diploma in Computer Science with Master of AI coursework, completed with Distinction at the University of Waikato.",
-    text: ["At work, I have analysed spectroscopy, fruit-quality and weather data in Python for a horticultural data company."],
+    text: ["At Delytics, I analysed horticultural data in Python: spectroscopy, fruit quality and weather."],
     tools: "Python, PyTorch, scikit-learn, pandas, SciPy, WEKA",
     projects: [
       "birdclef-2026-audio-classification", "cell-culture-classification", "streaming-ensemble-classifier", "knn-data-streams",
@@ -71,7 +71,7 @@ export const ABOUT = {
   lead: "A chemistry degree from Istanbul, commercial software since 2021, and a postgraduate diploma in computer science from Waikato.",
   work: [
     ["Software Developer", "ARN Fintech, 2024 to present"],
-    ["Analyst (casual)", "Horticultural data company, June to October 2026"],
+    ["Analyst (casual)", "Delytics, June to October 2026"],
     ["Mobile Developer", "Alnus Yatirim, 2022 to 2023"],
     ["Web Developer and Team Lead", "Nist Group, 2021 to 2022"],
   ],

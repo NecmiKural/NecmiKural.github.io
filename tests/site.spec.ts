@@ -87,6 +87,20 @@ test.describe("the skill being read", () => {
     });
   }
 
+  // Safari once took rem on html from the last frame's size while the colours changed, so the text kept growing.
+  test("the text keeps its size while the colours change", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/");
+    const size = () => page.evaluate(() => getComputedStyle(document.documentElement).fontSize);
+    const before = await size();
+    for (const { id } of PARTS.slice(1, 4)) {
+      await page.evaluate((id) => document.getElementById(id)!.scrollIntoView(), id);
+      await expect(page.locator("html")).toHaveAttribute("data-on", id);
+      await page.evaluate(() => Promise.all(document.documentElement.getAnimations().map((a) => a.finished)));
+      expect(await size(), id).toBe(before);
+    }
+  });
+
   test("an old link target does not keep the mark once read past", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`/#${data.projects[0].id}`);
