@@ -15,12 +15,12 @@ export interface Skill {
 
 export const INTRO = "Based in New Zealand, with commercial experience since 2021.";
 // For search results, link previews and the structured data.
-export const SUMMARY = "Software engineer in New Zealand. Back ends in C# and .NET, web and mobile apps, AI systems and machine learning.";
+export const SUMMARY = "Software engineer in New Zealand. Backends in C# and .NET, web and mobile apps, AI systems and machine learning.";
 
 export const SKILLS: Skill[] = [
   {
     id: "backend", name: "Backend", ground: "#cfe0f8", ink: "#12306f",
-    lead: "I build back ends in C# and .NET. For the past year I have been the only developer of a partner-management platform for forex brokers.",
+    lead: "I build backends in C# and .NET. For the past year I have been the only developer of a finance platform with about 240 API endpoints and 2,000 automated tests.",
     text: ["It runs on ASP.NET Core, with live updates and scheduled jobs. I am moving its databases from SQL Server to PostgreSQL."],
     tools: "C#, ASP.NET Core, Entity Framework Core, Dapper, SQL Server, PostgreSQL, SignalR, Hangfire, Java",
     projects: ["m365-copilot-proxy"],
