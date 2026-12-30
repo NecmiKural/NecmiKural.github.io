@@ -4,11 +4,10 @@ import { expect, test, type APIRequestContext, type Locator, type Page } from "@
 import { LEFT_OUT } from "../scripts/latest.ts";
 import { LINE, PROJECT, SOURCE } from "../scripts/replay.ts";
 import { esc, isSite, SITE, splitClaims, type Portfolio } from "../scripts/render.ts";
+import { PARTS, SHOTS, SKILLS, SUMMARY } from "../scripts/skills.ts";
 
 const data: Portfolio = JSON.parse(readFileSync("content/portfolio.json", "utf8"));
 const norm = (s: string) => s.replace(/\s+/g, " ").trim();
-// The side list's targets in page order: "Try it", then every project.
-const TARGETS = [...(data.try.length ? ["try"] : []), ...data.projects.map((p) => p.id)];
 const DAY = new Intl.DateTimeFormat("en-NZ", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 // Opens what the flagships fold away, by clicking, so it also holds with JavaScript off.
 const unfold = async (page: Page) => {
@@ -33,98 +32,89 @@ test.describe("without JavaScript", () => {
     for (const l of data.links.filter((l) => !isSite(l.url))) {
       await expect(page.locator(`header a[href="${l.url}"]`)).toBeVisible();
     }
-    await expect(page.locator("#power-row")).toBeHidden();
+    await expect(page.locator("#power")).toBeHidden();
   });
 
-  test("the hero's two calls to action reach the work and Try it", async ({ page }) => {
+  test("each skill in the list reaches its section, which holds its projects and names itself", async ({ page }) => {
     await page.goto("/");
-    for (const [name, id] of [["See the work", "flagship"], ["Try a demo", "try"]]) {
-      await page.getByRole("link", { name, exact: true }).click();
+    const links = page.getByRole("navigation", { name: "Skills" }).getByRole("link");
+    await expect(links).toHaveText(PARTS.map((p) => p.name));
+    for (const [i, { id, name }] of PARTS.entries()) {
+      await links.nth(i).click();
       await expect(page).toHaveURL(new RegExp(`#${id}$`));
       await expect(page.locator(`#${id}`)).toBeInViewport();
+      await expect(page.locator(`#${id}`).getByRole("heading", { level: 2, name, exact: true })).toBeInViewport();
+    }
+    for (const s of SKILLS) {
+      expect(await page.locator(`#${s.id} article`).evaluateAll((as) => as.map((a) => a.id))).toEqual(s.projects);
     }
   });
 
-  test("the project list opens and links to every project", async ({ page }) => {
+  test("the list of all projects opens and links to every one", async ({ page }) => {
     await page.goto("/");
-    const list = page.getByRole("navigation", { name: "Projects" });
+    const list = page.locator("header details.all");
+    await expect(list.locator("summary")).toHaveText(`All ${data.projects.length} projects`);
+    await expect(list.getByRole("link").first()).toBeHidden();
     await list.locator("summary").click();
     const links = list.getByRole("link");
-    await expect(links).toHaveCount(TARGETS.length);
-    expect(await links.evaluateAll((as) => as.map((a) => a.getAttribute("href")))).toEqual(TARGETS.map((id) => `#${id}`));
-    const last = data.projects.at(-1) as Portfolio["projects"][number];
+    expect((await links.evaluateAll((as) => as.map((a) => a.getAttribute("href")))).sort()).toEqual(data.projects.map((p) => `#${p.id}`).sort());
     await links.last().click();
-    await expect(page.locator(`#${last.id}`)).toBeInViewport();
+    await expect(page.locator(`#${SKILLS.at(-1)!.projects.at(-1)} h3`)).toBeInViewport();
   });
 });
 
-test.describe("the project list", () => {
-  const marked = (page: Page) => page.locator("#toc a[aria-current]");
+test.describe("the skill being read", () => {
+  const marked = (page: Page) => page.locator("nav a[aria-current]");
+  const ground = (page: Page) => page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
 
-  for (const viewport of [
-    { width: 1280, height: 800 },
-    { width: 1440, height: 900 },
-    { width: 1280, height: 500 }, // shorter than the list, which then scrolls inside itself
-  ]) {
-    test(`beside the content at ${viewport.width} x ${viewport.height}: every link reaches its project, which is the one marked`, async ({ page }) => {
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 1440, height: 900 }, { width: 1280, height: 500 }]) {
+    test(`at ${viewport.width} x ${viewport.height}: the list stays beside the work, marks the skill and gives the page its colours`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" }); // the colours change at once
       await page.setViewportSize(viewport);
       await page.goto("/");
-      const list = page.getByRole("navigation", { name: "Projects" });
-      const links = list.getByRole("link");
-      await expect(links.first()).toBeVisible(); // open without a click
-      await expect(marked(page)).toHaveCount(0); // nothing read yet at the top
-      // From the top of the page, the end of the list can be scrolled into view.
-      await page.locator("#toc").evaluate((d) => (d.scrollTop = d.scrollHeight));
-      await expect(links.last()).toBeInViewport({ ratio: 1 });
-      const main = (await page.locator("main").boundingBox()) as { x: number };
-      expect(((await list.boundingBox()) as { x: number }).x).toBeLessThan(main.x);
-      await expect(links).toHaveCount(TARGETS.length);
-      for (const [i, id] of TARGETS.entries()) {
+      const links = page.getByRole("navigation", { name: "Skills" }).getByRole("link");
+      expect((await links.first().boundingBox())!.x).toBeLessThan((await page.locator("main").boundingBox())!.x);
+      const colours = new Set<string>();
+      for (const [i, { id }] of PARTS.entries()) {
         await links.nth(i).click();
-        await expect(page).toHaveURL(new RegExp(`#${id}$`));
-        await expect(page.locator(`#${id}`)).toBeInViewport();
-        await expect(links.nth(i)).toBeInViewport(); // the list stays in view, all of it reachable
+        await expect(page.locator("html")).toHaveAttribute("data-on", id);
         await expect(marked(page)).toHaveCount(1);
         await expect(links.nth(i)).toHaveAttribute("aria-current", "location");
+        await expect(links.nth(i)).toBeInViewport();
+        colours.add(await ground(page));
       }
+      expect(colours.size).toBe(PARTS.length);
     });
   }
+
+  // Safari once took rem on html from the last frame's size while the colours changed, so the text kept growing.
+  test("the text keeps its size while the colours change", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/");
+    const size = () => page.evaluate(() => getComputedStyle(document.documentElement).fontSize);
+    const before = await size();
+    for (const { id } of PARTS.slice(1, 4)) {
+      await page.evaluate((id) => document.getElementById(id)!.scrollIntoView(), id);
+      await expect(page.locator("html")).toHaveAttribute("data-on", id);
+      await page.evaluate(() => Promise.all(document.documentElement.getAnimations().map((a) => a.finished)));
+      expect(await size(), id).toBe(before);
+    }
+  });
 
   test("an old link target does not keep the mark once read past", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`/#${data.projects[0].id}`);
+    await expect(marked(page)).toHaveText("AI");
     await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
-    const links = page.getByRole("navigation", { name: "Projects" }).getByRole("link");
-    await expect(links.last()).toHaveAttribute("aria-current", "location"); // the foot of the page
-    await expect(marked(page)).toHaveCount(1);
+    await expect(marked(page)).toHaveText("About"); // the foot of the page
   });
 
-  test("it becomes a column at 1080 px and folds away below, as the window changes", async ({ page }) => {
-    await page.setViewportSize({ width: 1079, height: 800 });
-    await page.goto("/");
-    const list = page.getByRole("navigation", { name: "Projects" });
-    await expect(list.locator("summary")).toBeVisible();
-    await expect(list.getByRole("link").first()).toBeHidden();
-    await page.setViewportSize({ width: 1080, height: 800 });
-    await expect(list.getByRole("link").first()).toBeVisible();
-    await expect(list.locator("summary")).toBeHidden();
-    await page.setViewportSize({ width: 900, height: 800 });
-    await expect(list.getByRole("link").first()).toBeHidden();
-  });
-
-  test("collapsed at the top on a phone, and it works when opened", async ({ page }) => {
+  test("on a phone the skills are the first screen, and each part is a block in its own colours", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/");
-    const list = page.getByRole("navigation", { name: "Projects" });
-    const summary = list.locator("summary");
-    await expect(summary).toHaveText(`Projects (${data.projects.length})`);
-    await expect(list.getByRole("link").first()).toBeHidden();
-    const box = (await list.boundingBox()) as { height: number };
-    expect(box.height).toBeLessThan(60); // one line until opened
-    await summary.click();
-    const p = data.projects[4];
-    await list.getByRole("link", { name: p.title, exact: true }).click();
-    await expect(page.locator(`#${p.id} h3`)).toBeInViewport();
+    for (const { id } of PARTS) await expect(page.locator(`nav a[href="#${id}"]`)).toBeInViewport({ ratio: 1 });
+    const colours = await page.locator("main > section").evaluateAll((els) => els.map((e) => getComputedStyle(e).backgroundColor));
+    expect(new Set(colours).size).toBe(PARTS.length);
   });
 });
 
@@ -351,7 +341,7 @@ test.describe("the RECON scene", () => {
         await page.goto("/");
         await finished(page);
         await unfold(page);
-        const axe = await new AxeBuilder({ page }).include("#flagship ~ article").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+        const axe = await new AxeBuilder({ page }).include("#ai article").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
         expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
       });
     }
@@ -360,22 +350,17 @@ test.describe("the RECON scene", () => {
 
 test.describe("the hero, Try it and Latest", () => {
   for (const colorScheme of ["light", "dark"] as const) {
-    test(`${colorScheme}: the heading is the name and role in text, with the banner in the scheme's colours, fetched first`, async ({ page }) => {
+    test(`${colorScheme}: the heading is the name and role in text, in the page's own font`, async ({ page }) => {
       await page.emulateMedia({ colorScheme });
       await page.goto("/");
       await expect(page.getByRole("heading", { level: 1, name: `${data.profile.name}, software engineer`, exact: true })).toBeVisible();
-      const img = page.locator("h1 img.banner");
-      await expect(img).toHaveAttribute("alt", "");
-      await expect(img).toHaveAttribute("fetchpriority", "high");
-      await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
-      expect(await img.evaluate((i: HTMLImageElement) => i.currentSrc)).toMatch(new RegExp(`/assets/banner-${colorScheme}\\.svg$`));
+      await expect.poll(() => page.evaluate(() => [...document.fonts].some((f) => f.family === "Schibsted" && f.status === "loaded"))).toBe(true);
     });
   }
 
-  test("Try it comes first and lists every working thing, each with its project", async ({ page }) => {
+  test("Try it lists every working thing, each with its project", async ({ page }) => {
     expect(data.try.length).toBeGreaterThan(0);
     await page.goto("/");
-    expect(await page.locator("main > section").first().getAttribute("aria-labelledby")).toBe("try");
     const rows = page.locator("table.try tbody tr");
     await expect(rows).toHaveCount(data.try.length);
     for (const [i, t] of data.try.entries()) {
@@ -434,9 +419,9 @@ test.describe("for search engines and AI crawlers", () => {
 
   test("the raw HTML has the name, the role and every project, and its JSON-LD parses", async ({ request }) => {
     const html = await get(request, "/");
-    expect(html).toMatch(new RegExp(`<h1>.*<span class="role">${data.profile.name}, software engineer</span></h1>`));
+    expect(html).toMatch(new RegExp(`<h1>${data.profile.name}, software engineer</h1>`));
     for (const p of data.projects) {
-      expect(html).toContain(`<article id="${p.id}">`);
+      expect(html).toContain(`<article id="${p.id}" `);
       expect(html).toContain(`href="${esc(p.urls.repo)}">${esc(p.title)}</a></h3>`);
     }
     const scripts = [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)];
@@ -469,7 +454,7 @@ test.describe("for search engines and AI crawlers", () => {
 
   test("llms.txt names him and links every project, the demos and the profiles", async ({ request }) => {
     const llms = await get(request, "/llms.txt");
-    expect(llms.startsWith(`# ${data.profile.name}, software engineer\n\n> ${data.profile.headline}\n`)).toBe(true);
+    expect(llms.startsWith(`# ${data.profile.name}, software engineer\n\n> ${SUMMARY}\n`)).toBe(true);
     const urls = [...data.projects.map((p) => p.urls.repo), ...data.try.map((t) => t.url), ...data.links.filter((l) => !isSite(l.url)).map((l) => l.url)];
     for (const url of urls) expect(llms).toContain(`](${url})`);
   });
@@ -487,7 +472,7 @@ for (const { width, height } of VIEWPORTS) {
       await page.emulateMedia({ colorScheme });
       await page.goto("/");
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-      for (const selector of ["h1", ".headline", ".ctas", "header .links"]) {
+      for (const selector of ["h1", ".who p", "nav", "header .links", ".modes"]) {
         const box = await page.locator(selector).boundingBox();
         expect(box, selector).not.toBeNull();
         expect(box!.y + box!.height, `${selector} bottom`).toBeLessThanOrEqual(height);

@@ -3,7 +3,7 @@ import { defineConfig, type Plugin } from "vite";
 import { fetchLatest, LEFT_OUT } from "./scripts/latest.ts";
 import { PROJECT, replayScene, SOURCE, type Run } from "./scripts/replay.ts";
 import { crawlerFiles, firstFrame, imageSize, renderPage, type Latest, type Portfolio, type Scenes, type Sizes } from "./scripts/render.ts";
-import { CAPTURED, renderScroll, type Captures } from "./scripts/scroll.ts";
+import { askCards, CAPTURED, RAG, renderScroll, type Captures } from "./scripts/scroll.ts";
 
 // Renders index.html and scroll.html from the vendored content file. The project visuals are fetched from their
 // repos at the pinned commit into public/visuals, so the site serves them itself; a GIF also
@@ -58,8 +58,8 @@ function portfolio(): Plugin {
       const recording = await fetch(SOURCE.replace("github.com", "raw.githubusercontent.com").replace("/blob/", "/"), { redirect: "error" });
       if (!recording.ok) throw new Error(`${SOURCE} returned ${recording.status}`);
       run = await recording.json();
-      scenes = { [PROJECT]: replayScene(run) };
       captures = Object.fromEntries(await Promise.all(CAPTURED.map(async (id) => [id, await readFile(`public/visuals/${id}.svg`, "utf8")])));
+      scenes = { [PROJECT]: replayScene(run), ai: askCards(captures[RAG]) };
       latest = await fetchingLatest;
     },
     transformIndexHtml: { order: "post", handler: (html, { path }) => (path === "/scroll.html" ? renderScroll(html, data, sizes, run, captures) : renderPage(html, data, sizes, latest, scenes)) },

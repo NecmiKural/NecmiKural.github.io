@@ -4,7 +4,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
-import { BANNER, contact, firstFrame, imageSize, renderPage, splitClaims, svgSize, type Portfolio } from "../scripts/render.ts";
+import { checkSkills, contact, firstFrame, imageSize, renderPage, splitClaims, type Portfolio } from "../scripts/render.ts";
+import { SHOTS, SKILLS } from "../scripts/skills.ts";
 
 // A 2 x 1 GIF: header, screen descriptor with a two-colour global table, then the given blocks.
 const gif = (...blocks: number[][]) =>
@@ -53,9 +54,9 @@ test("sizes come from the PNG and GIF headers and the SVG viewBox, and a zero si
   assert.throws(() => imageSize(Buffer.from("<html>not found</html>"), "t"), /not an SVG/);
 });
 
-test("the banners are the size the page reserves for them", () => {
-  for (const scheme of ["light", "dark"]) {
-    assert.deepEqual(svgSize(readFileSync(`public/assets/banner-${scheme}.svg`, "utf8"), scheme), BANNER);
+test("this site's own pictures are the size the page reserves for them", () => {
+  for (const { file, width, height } of Object.values(SHOTS)) {
+    assert.deepEqual(imageSize(readFileSync(`public/assets/${file}`), file), { kind: "png", width, height });
   }
 });
 
@@ -68,7 +69,7 @@ test("a profile link is https or a mailto: address; anything else is refused", (
 
 const data: Portfolio = JSON.parse(readFileSync("content/portfolio.json", "utf8"));
 const sizes = Object.fromEntries(data.projects.flatMap((p) => p.visuals.map((v) => [v.url, { width: 2, height: 1, file: `${p.id}.png` }])));
-const articleOf = (page: string, id: string) => page.match(new RegExp(`<article id="${id}">.*?</article>`, "s"))?.[0] ?? "";
+const articleOf = (page: string, id: string) => page.match(new RegExp(`<article id="${id}".*?</article>`, "s"))?.[0] ?? "";
 // Every text is in the article, each after the one before it.
 const inOrder = (html: string, texts: string[]) => {
   const at = texts.map((t) => html.indexOf(t));
@@ -91,4 +92,12 @@ test("a main result that is reworded stops the build instead of folding away", (
   const reworded = recon.claims.map((c) => ({ ...c, text: c.text.replace(/^0 wrong/, "No wrong") }));
   assert.throws(() => splitClaims({ id: recon.id, claims: reworded }), /missing .*0 wrong matches/);
   assert.deepEqual(splitClaims({ id: "another", claims: recon.claims }), [recon.claims, []]);
+});
+
+test("every project is under exactly one skill, or the build stops", () => {
+  checkSkills(data);
+  const [first, ...rest] = SKILLS;
+  assert.throws(() => checkSkills(data, rest), new RegExp(`not under exactly one skill.*${first.projects[0]}`));
+  assert.throws(() => checkSkills(data, [...SKILLS, first]), /not under exactly one skill/);
+  assert.throws(() => checkSkills(data, [...SKILLS, { projects: ["no-such-project"] }]), /no-such-project/);
 });

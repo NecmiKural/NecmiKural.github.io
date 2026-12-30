@@ -1,6 +1,6 @@
 // The only script on page load. On a click of "Open in 3D" it checks for WebGL 2 and loads 3D
-// mode; without a click it downloads nothing else, unless the browser offers WebMCP. It also opens
-// the project list on wide screens and marks the project being read in it.
+// mode; without a click it downloads nothing else, unless the browser offers WebMCP. It also marks
+// the skill being read and gives the page its colours.
 
 import type { ModelContext } from "./webmcp.ts";
 
@@ -75,37 +75,21 @@ document.addEventListener("click", (e) => {
   if (b) toggle(b);
 });
 
-// The project list: collapsed in the page flow on narrow screens, a column beside the content on
-// wide ones (index.html), where it is open and marks the project being read: the last one whose
-// top has passed a line near the top of the window; at the foot of the page, the one linked to if
-// it is in view, else the last.
-const toc = document.getElementById("toc");
-if (toc instanceof HTMLDetailsElement) {
-  const wide = matchMedia("(min-width: 1080px)");
-  const links = [...toc.querySelectorAll("a")];
-  const articles = links.map((a) => document.getElementById(a.hash.slice(1)));
-  let queued = false;
-  const mark = () => {
-    queued = false;
-    const line = Math.min(innerHeight / 3, 120); // a short article must not hand the mark to the next
-    let i = wide.matches ? articles.findLastIndex((el) => !!el && el.getBoundingClientRect().top <= line) : -1;
-    if (wide.matches && scrollY + innerHeight >= document.documentElement.scrollHeight - 2) {
-      const target = links.findIndex((a) => a.hash === location.hash);
-      const box = articles[target]?.getBoundingClientRect();
-      i = box && box.bottom > 0 && box.top < innerHeight ? target : links.length - 1;
-    }
-    links.forEach((a, j) => (j === i ? a.setAttribute("aria-current", "location") : a.removeAttribute("aria-current")));
-  };
-  const later = () => {
-    if (!queued) requestAnimationFrame(mark);
-    queued = true;
-  };
-  const fit = () => {
-    toc.open = wide.matches;
-    mark();
-  };
-  addEventListener("scroll", later, { passive: true });
-  addEventListener("hashchange", later);
-  wide.addEventListener("change", fit);
-  fit();
-}
+// The part being read, the last one whose top has passed the middle of the window, is marked in the
+// list of skills and gives the page its two colours (index.html).
+const nav = [...document.querySelectorAll<HTMLAnchorElement>("nav a")];
+const parts = nav.map((a) => document.getElementById(a.hash.slice(1)) as HTMLElement);
+let queued = false;
+const mark = () => {
+  queued = false;
+  const here = Math.max(0, parts.findLastIndex((el) => el.getBoundingClientRect().top <= innerHeight * 0.45));
+  document.documentElement.dataset.on = parts[here].id;
+  nav.forEach((a, i) => (i === here ? a.setAttribute("aria-current", "location") : a.removeAttribute("aria-current")));
+};
+const later = () => {
+  if (!queued) requestAnimationFrame(mark);
+  queued = true;
+};
+addEventListener("scroll", later, { passive: true });
+addEventListener("resize", later);
+mark();

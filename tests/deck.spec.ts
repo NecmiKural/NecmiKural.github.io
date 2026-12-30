@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { isSite, type Portfolio } from "../scripts/render.ts";
+import { PARTS } from "../scripts/skills.ts";
 
 // 3D mode, in the "3d" project: Chromium with WebGL 2 rendered in software (playwright.config.ts).
 // The HTML page itself is tested in all three browsers in site.spec.ts. Engine tests run once; the
@@ -36,12 +37,14 @@ async function openAndClose(page: Page) {
   await expect(page.locator("#panel")).toBeHidden();
 }
 
-test("focus order: the hero's two links, header links, Open in 3D, then the rail; arrows, Home and End move within it", async ({ page }) => {
+test("focus order: the skills, the list of all projects, header links, Open in 3D, then the rail; arrows, Home and End move within it", async ({ page }) => {
   await page.goto("/");
-  for (const name of ["See the work", "Try a demo"]) {
+  for (const { id } of PARTS) {
     await page.keyboard.press("Tab");
-    await expect(page.getByRole("link", { name, exact: true })).toBeFocused();
+    await expect(page.locator(`nav a[href="#${id}"]`)).toBeFocused();
   }
+  await page.keyboard.press("Tab");
+  await expect(page.locator("header summary")).toBeFocused();
   for (const l of data.links.filter((l) => !isSite(l.url))) {
     await page.keyboard.press("Tab");
     await expect(page.locator(`header a[href="${l.url}"]`)).toBeFocused();
@@ -309,16 +312,15 @@ test.describe("lab", () => {
 
   test("a lab of 21 projects keeps every flask on its shelf and within reach of the pointer", async ({ page }) => {
     await page.goto("/");
-    // Two more projects in every group: copies of each section's first article, with new ids.
-    // ("Try it" is a section without articles.)
+    // Two more projects in every group: copies of each group's first article, with new ids.
     const all = await page.evaluate(() => {
-      for (const section of document.querySelectorAll("main section[aria-labelledby]")) {
-        const first = section.querySelector("article[id]") as HTMLElement | null;
-        if (!first) continue;
+      const articles = [...document.querySelectorAll<HTMLElement>("main article[id]")];
+      for (const group of new Set(articles.map((a) => a.dataset.group))) {
+        const first = articles.find((a) => a.dataset.group === group) as HTMLElement;
         for (const n of [1, 2]) {
           const copy = first.cloneNode(true) as HTMLElement;
           copy.id = `${first.id}-copy-${n}`;
-          section.append(copy);
+          first.after(copy);
         }
       }
       return [...document.querySelectorAll("main article[id]")].map((a) => a.id);
@@ -506,7 +508,8 @@ for (const scene of SCENES) {
       await expect(page.locator("#deck [role=status]")).toHaveText(/3D mode on/);
       await expect(page.locator(`#deck .scenes button[data-scene="${scene}"]`)).toHaveAttribute("aria-pressed", "true");
       expect(requests.length).toBeGreaterThan(0);
-      expect(requests.filter((u) => /\.(glb|gltf|png|jpe?g|webp|ktx2|woff2?)$/i.test(new URL(u).pathname))).toEqual([]);
+      const own = await page.locator("main img").evaluateAll((is) => is.map((i) => (i as HTMLImageElement).src)); // the page's pictures load lazily
+      expect(requests.filter((u) => !own.includes(u) && /\.(glb|gltf|png|jpe?g|webp|ktx2|woff2?)$/i.test(new URL(u).pathname))).toEqual([]);
       expect(requests.filter((u) => !u.startsWith(baseURL as string))).toEqual([]);
     });
 

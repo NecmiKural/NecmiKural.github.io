@@ -1,10 +1,13 @@
 // Renders the page from content/portfolio.json, a copy of the profile repo's generated file.
 // Pure: no I/O. Used by vite.config.ts (the page) and scripts/og.ts (the share image).
 
+import { ABOUT, INTRO, PARTS, SHOTS, SKILLS, SUMMARY, TRY, type Skill } from "./skills.ts";
+
 export const SITE = "https://necmikural.github.io/";
 
 const SEP = " · ";
 const COURSEWORK = "Coursework, University of Waikato";
+// The content file's groups: the 3D rail and llms.txt go by them, the page by skill (scripts/skills.ts).
 // Same headings and note as the profile README (scripts/portfolio.py in NecmiKural/NecmiKural).
 const HEADINGS: Record<string, string> = {
   flagship: "Selected work",
@@ -27,8 +30,8 @@ const CONTENT_SOURCE = "https://github.com/NecmiKural/NecmiKural/blob/main/conte
 const ROLE = "software engineer";
 const UNIVERSITY = "University of Waikato";
 const KNOWS_ABOUT = [
-  "AI agents", "Tool calling", "Model Context Protocol (MCP)", "Retrieval-augmented generation (RAG)",
-  "LLM evaluation", "Python", "PostgreSQL",
+  "C#", ".NET", "SQL Server", "PostgreSQL", "TypeScript", "React", "Flutter", "Python", "Machine learning",
+  "AI agents", "Model Context Protocol (MCP)", "Retrieval-augmented generation (RAG)", "Docker",
 ];
 // Named in robots.txt so the welcome is explicit; "*" already lets every crawler in.
 const AI_CRAWLERS = ["GPTBot", "OAI-SearchBot", "ClaudeBot", "Claude-SearchBot", "PerplexityBot", "Google-Extended"];
@@ -226,6 +229,13 @@ function figuresOf(p: Project, sizes: Sizes, where: string): string {
     // A portrait image (a phone screenshot) gets a narrow column, so two sit side by side (index.html).
     return `<figure class="figure${v.height > v.width ? " tall" : ""}">${img}${play}${caption}</figure>`;
   });
+  const shot = SHOTS[p.id];
+  if (shot) {
+    visuals.push(
+      `<figure class="figure tall"><img class="visual" src="assets/${shot.file}" alt="${esc(shot.alt)}" width="${shot.width}" height="${shot.height}"` +
+        ` loading="lazy" decoding="async"><figcaption>${esc(shot.caption)}</figcaption></figure>`,
+    );
+  }
   return visuals.length ? `<div class="figures">${visuals.join("")}</div>` : "";
 }
 
@@ -248,16 +258,16 @@ function flagship(p: Project, sizes: Sizes, scene: string, where: string): strin
   ];
 }
 
-function article(p: Project, sizes: Sizes, scene = ""): string {
+// The data attributes are for 3D mode, which keeps the content file's order and groups.
+function article(data: Portfolio, p: Project, sizes: Sizes, scene = ""): string {
   if (!/^[a-z0-9-]+$/.test(p.id)) throw new Error(`bad project id: ${p.id}`);
   const where = `projects[${p.id}]`;
   const byline = need(p.byline, `${where}.byline`).replace(COURSEWORK + SEP, "");
-  const tape = p.label ? `<span class="tape" aria-hidden="true">${esc(p.label)}</span> ` : "";
   const content = p.group === "flagship" ? flagship(p, sizes, scene, where) : [cardOf(p, where), claimList(p.claims, where), figuresOf(p, sizes, where)];
   const row = linkRow(p);
   return [
-    `<article id="${p.id}">`,
-    `<h3>${tape}${a(need(p.urls.repo, `${where}.urls.repo`), need(p.title, `${where}.title`))}</h3>`,
+    `<article id="${p.id}" data-at="${data.projects.indexOf(p)}" data-group="${p.group}" data-heading="${esc(HEADINGS[p.group])}"${p.label ? ` data-label="${esc(p.label)}"` : ""}>`,
+    `<h3>${a(need(p.urls.repo, `${where}.urls.repo`), need(p.title, `${where}.title`))}</h3>`,
     `<p class="byline">${esc([byline, p.stack.join(", ")].filter(Boolean).join(SEP))}</p>`,
     ...content,
     row.length ? `<p class="more">${row.join(SEP)}</p>` : "",
@@ -277,7 +287,7 @@ export const factsOf = (prof: Portfolio["profile"]): string =>
 
 // schema.org JSON-LD: the page is a profile page about the person, who wrote the selected projects.
 function structuredData(data: Portfolio): object {
-  const { name, headline, education, location } = data.profile;
+  const { name, education, location } = data.profile;
   if (!education.includes(UNIVERSITY)) throw new Error(`profile.education does not name ${UNIVERSITY}`);
   if (!/Aotearoa|New Zealand/.test(location)) throw new Error("profile.location is not in New Zealand");
   const person = {
@@ -286,7 +296,7 @@ function structuredData(data: Portfolio): object {
     name,
     url: SITE,
     jobTitle: ROLE[0].toUpperCase() + ROLE.slice(1),
-    description: headline,
+    description: SUMMARY,
     alumniOf: { "@type": "CollegeOrUniversity", name: UNIVERSITY },
     address: { "@type": "PostalAddress", addressCountry: "NZ" },
     knowsAbout: KNOWS_ABOUT,
@@ -308,23 +318,31 @@ function structuredData(data: Portfolio): object {
   return { "@context": "https://schema.org", "@graph": [page, person, ...code] };
 }
 
+// Each part's two colours: for the page while the part is being read (data-on, src/main.ts), and
+// for the part itself, which on narrow screens is a block of its own.
+function colours(): string {
+  const rules = (dark: boolean) =>
+    PARTS.map(({ id, ground, ink }) => `[data-on=${id}],:where(#${id}){--ground:${dark ? ink : ground};--ink:${dark ? ground : ink}}`).join("");
+  return `${rules(false)}@media (prefers-color-scheme:dark){${rules(true)}}`;
+}
+
 function head(data: Portfolio): string {
-  const { name, headline } = data.profile;
+  const { name } = data.profile;
   const title = titleOf(data);
-  const description = need(headline, "profile.headline");
   return [
     `<title>${esc(title)}</title>`,
-    `<meta name="description" content="${esc(description)}">`,
+    `<meta name="description" content="${esc(SUMMARY)}">`,
     `<link rel="canonical" href="${SITE}">`,
     `<meta property="og:type" content="website">`,
     `<meta property="og:url" content="${SITE}">`,
     `<meta property="og:title" content="${esc(title)}">`,
-    `<meta property="og:description" content="${esc(description)}">`,
+    `<meta property="og:description" content="${esc(SUMMARY)}">`,
     `<meta property="og:image" content="${SITE}og.png">`,
     `<meta property="og:image:width" content="1200">`,
     `<meta property="og:image:height" content="630">`,
-    `<meta property="og:image:alt" content="${esc(`${name}. ${headline}`)}">`,
+    `<meta property="og:image:alt" content="${esc(`${name}. ${SUMMARY}`)}">`,
     `<meta name="twitter:card" content="summary_large_image">`,
+    `<style>${colours()}</style>`,
     `<script type="application/ld+json">${JSON.stringify(structuredData(data)).replace(/</g, "\\u003c")}</script>`,
   ].join("\n");
 }
@@ -349,6 +367,14 @@ export function latestStrip(latest: Latest | null): string {
   );
 }
 
+const opening = (part: { id: string; name: string; lead: string }): string[] => [
+  `<section id="${part.id}" aria-labelledby="${part.id}-h">`,
+  `<h2 id="${part.id}-h">${esc(part.name)}</h2>`,
+  `<p class="lead">${esc(part.lead)}</p>`,
+];
+
+const list = (rows: string[][]): string => `<ul class="rows">\n${rows.map(([name, about]) => `<li>${name} <span>${about}</span></li>`).join("\n")}\n</ul>`;
+
 // "Try it": one row per working thing, with the project it belongs to. On phones the rows stack
 // (index.html), so the table elements carry their roles explicitly to keep their meaning.
 function tryIt(data: Portfolio): string {
@@ -365,82 +391,87 @@ function tryIt(data: Portfolio): string {
   });
   const cols = ["Name", "Type", "What you'll see", "Note"].map((c) => `<th role="columnheader" scope="col">${esc(c)}</th>`);
   return [
-    `<section aria-labelledby="try">`,
-    `<h2 id="try">Try it</h2>`,
-    `<p class="note">Working things you can open in the browser now.</p>`,
-    `<table class="try" role="table" aria-labelledby="try">`,
+    ...opening(TRY),
+    `<table class="try" role="table" aria-labelledby="try-h">`,
     `<thead><tr role="row">${cols.join("")}</tr></thead>`,
     `<tbody>\n${rows.join("\n")}\n</tbody></table>`,
+    `<p class="note">This page has two other forms. <a href="scroll.html">Scroll mode</a> is a recorded agent run, printed as you scroll, where one line needs your signature. Open in 3D shows the same projects in a 3D scene.</p>`,
     `</section>`,
   ].join("\n");
 }
 
-// The banner's size, as drawn by the profile repo (tests/render.test.ts reads it from the files).
-export const BANNER = { width: 1200, height: 240 };
-
-function body(data: Portfolio, sizes: Sizes, latest: Latest | null, scenes: Scenes): string {
-  const prof = data.profile;
-  const links = data.links
-    .filter((l) => !isSite(l.url))
-    .map((l) => {
-      if (l.icon && !/^assets\/icons\/[\w-]+\.svg$/.test(l.icon)) throw new Error(`bad icon: ${l.icon}`);
-      const icon = l.icon ? `<img src="${l.icon}" alt="" width="20" height="20">` : "";
-      return `<li><a href="${esc(contact(l.url))}">${icon}${esc(l.label)}</a></li>`;
-    });
-  const sections = Object.keys(HEADINGS).flatMap((g) => {
-    const projects = data.projects.filter((p) => p.group === g);
-    if (!projects.length) return [];
-    const note = g === "coursework" ? `<p class="note">${COURSEWORK_NOTE}</p>\n` : "";
-    const articles = projects.map((p) => article(p, sizes, scenes[p.id])).join("\n");
-    return [`<section aria-labelledby="${g}">\n<h2 id="${g}">${HEADINGS[g]}</h2>\n${note}${articles}\n</section>`];
-  });
+// Every project is shown under exactly one skill, or the build stops.
+export function checkSkills(data: Portfolio, skills: Pick<Skill, "projects">[] = SKILLS): void {
+  const placed = skills.flatMap((s) => s.projects);
+  const wrong = [
+    ...data.projects.filter((p) => placed.filter((id) => id === p.id).length !== 1).map((p) => p.id),
+    ...placed.filter((id) => !data.projects.some((p) => p.id === id)),
+  ];
+  if (wrong.length) throw new Error(`scripts/skills.ts: not under exactly one skill, or not a project: ${wrong.join(", ")}`);
   const unknown = data.projects.find((p) => !(p.group in HEADINGS));
   if (unknown) throw new Error(`unknown group ${unknown.group} for ${unknown.id}`);
-  // Every project, grouped as on the page and in the 3D rail; plain links to the articles.
-  const groups = Object.keys(HEADINGS).flatMap((g) => {
-    const items = data.projects
-      .filter((p) => p.group === g)
-      .map((p) => `<li><a href="#${p.id}">${esc(need(p.title, `projects[${p.id}].title`))}</a></li>`);
-    return items.length ? [`<li><span>${HEADINGS[g]}</span>\n<ul>\n${items.join("\n")}\n</ul></li>`] : [];
-  });
-  const tryLink = data.try.length ? [`<li><a href="#try">Try it</a></li>`] : [];
-  const toc =
-    `<nav aria-label="Projects"><details id="toc">` +
-    `<summary>Projects (${data.projects.length})</summary>\n<ul>\n${[...tryLink, ...groups].join("\n")}\n</ul></details></nav>`;
-  // The profile README's banner, the dark one for a dark scheme, sits in the heading above its text
-  // (name and role), which is what search engines and screen readers read; so the banner's alt is
-  // empty. It is the first thing painted, so it is fetched first.
-  const banner =
-    `<picture><source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.svg">` +
-    `<img class="banner" src="assets/banner-light.svg" alt="" width="${BANNER.width}" height="${BANNER.height}" fetchpriority="high"></picture>`;
-  const ctas = [
-    data.projects.some((p) => p.group === "flagship") ? `<a class="cta primary" href="#flagship">See the work</a>` : "",
-    data.try.length ? `<a class="cta" href="#try">Try a demo</a>` : "",
-  ].filter(Boolean);
+}
+
+// A skill: what the work was, the tools, a list of its projects where there are several, and each
+// project in full. `scenes` may hold a scene of the skill's own, by its id.
+function skillSection(s: Skill, data: Portfolio, sizes: Sizes, scenes: Scenes): string {
+  const projects = s.projects.map((id) => need(data.projects.find((p) => p.id === id), `project ${id}`));
   return [
-    "<header>",
-    `<h1>${banner}<span class="role">${esc(titleOf(data))}</span></h1>`,
-    `<p class="headline">${esc(prof.headline)}</p>`,
-    `<p>${esc(factsOf(prof))}</p>`,
-    ctas.length ? `<p class="ctas">${ctas.join(" ")}</p>` : "",
-    `<ul class="links">\n${links.join("\n")}\n</ul>`,
-    // In place from the first paint, so showing it shifts nothing; a noscript style in index.html
-    // hides it when JavaScript is off.
-    `<div id="power-row"><p><button id="power" class="mode" type="button">Open in 3D</button>` +
-      ` <span class="note">The same projects in a 3D scene.</span></p>` +
-      `<p id="power-status" class="note" role="status"></p></div>`,
-    `<p id="scroll-row"><a class="mode" href="scroll.html">Open in scroll mode</a>` +
-      ` <span class="note">A recorded agent run, printed as you scroll. One line needs your signature.</span></p>`,
-    latestStrip(latest),
-    `<p class="note">${esc(need(prof.provenance, "profile.provenance"))}</p>`,
-    "</header>",
-    toc,
-    `<main>\n${[tryIt(data), ...sections].filter(Boolean).join("\n")}\n</main>`,
-    `<footer><p>Built from <a href="${CONTENT_SOURCE}">the profile README's content file</a>.` +
-      ` <a href="${SOURCE_REPO}">Source of this site</a>.</p></footer>`,
+    ...opening(s),
+    scenes[s.id] ?? "",
+    ...s.text.map((t) => `<p>${esc(t)}</p>`),
+    `<p class="tools">${esc(s.tools)}</p>`,
+    projects.length > 1 ? list(projects.map((p) => [`<a href="#${p.id}">${esc(p.title)}</a>`, esc(p.short)])) : "",
+    projects.every((p) => p.group === "coursework") ? `<p class="note">${COURSEWORK_NOTE}</p>` : "",
+    ...projects.map((p) => article(data, p, sizes, scenes[p.id])),
+    `</section>`,
   ]
     .filter(Boolean)
     .join("\n");
+}
+
+function about(data: Portfolio, links: string, latest: Latest | null): string {
+  const rows = (pairs: string[][]) => list(pairs.map(([what, where]) => [`<b>${esc(what)}</b>`, esc(where)]));
+  const email = data.links.find((l) => l.url.startsWith("mailto:"));
+  return [
+    ...opening(ABOUT),
+    rows(ABOUT.work),
+    rows(ABOUT.study),
+    email ? `<p class="mail"><a href="${esc(contact(email.url))}">Write to me</a></p>` : "",
+    links,
+    latestStrip(latest),
+    `<p class="note">Numbers in the projects are quoted word for word from each project's README at the linked tag or commit; CI checks weekly that they are still there.` +
+      ` Built from <a href="${CONTENT_SOURCE}">the profile README's content file</a>. <a href="${SOURCE_REPO}">Source of this site</a>.</p>`,
+    `</section>`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+function body(data: Portfolio, sizes: Sizes, latest: Latest | null, scenes: Scenes): string {
+  checkSkills(data);
+  const name = need(data.profile.name, "profile.name");
+  const links = `<ul class="links">\n${data.links
+    .filter((l) => !isSite(l.url))
+    .map((l) => `<li><a href="${esc(contact(l.url))}">${esc(l.label)}</a></li>`)
+    .join("\n")}\n</ul>`;
+  const parts = PARTS.filter((p) => p !== TRY || data.try.length);
+  const all = SKILLS.flatMap((s) => s.projects).map((id) => need(data.projects.find((p) => p.id === id), `project ${id}`));
+  return [
+    "<header>",
+    `<div class="who"><h1>${esc(name)}, ${ROLE}</h1>`,
+    `<p>${esc(INTRO)}</p></div>`,
+    `<nav aria-label="Skills">\n${parts.map((p) => `<a href="#${p.id}">${esc(p.name)}</a>`).join("\n")}\n</nav>`,
+    `<details class="all"><summary>All ${all.length} projects</summary>\n<ul>\n${all.map((p) => `<li><a href="#${p.id}">${esc(p.title)}</a></li>`).join("\n")}\n</ul></details>`,
+    links,
+    // In place from the first paint, so showing it shifts nothing; a noscript style in index.html
+    // hides the button when JavaScript is off.
+    `<p class="modes"><button id="power" class="mode" type="button">Open in 3D</button>` +
+      ` <a class="mode" href="scroll.html">Open in scroll mode</a></p>`,
+    `<p id="power-status" class="note" role="status"></p>`,
+    "</header>",
+    `<main>\n${[...SKILLS.map((s) => skillSection(s, data, sizes, scenes)), tryIt(data), about(data, links, latest)].filter(Boolean).join("\n")}\n</main>`,
+  ].join("\n");
 }
 
 export function renderPage(template: string, data: Portfolio, sizes: Sizes, latest: Latest | null = null, scenes: Scenes = {}): string {
@@ -459,11 +490,15 @@ function llms(data: Portfolio): string {
   return [
     `# ${titleOf(data)}`,
     "",
-    `> ${data.profile.headline}`,
+    `> ${SUMMARY}`,
     "",
     factsOf(data.profile),
     "",
     `To get in touch, use [LinkedIn](${https(linkedin.url)}). The page ${SITE} has every project below, with figures quoted from each project's README and a link to their source.`,
+    "",
+    "## Skills",
+    "",
+    ...SKILLS.map((s) => `- ${s.name}: ${s.tools}`),
     "",
     `## ${HEADINGS.flagship}`,
     "",
