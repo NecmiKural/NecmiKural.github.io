@@ -313,7 +313,7 @@ function body(data: Portfolio, sizes: Sizes, run: Run, captures: Captures): stri
 <div class="wrap card">
 <p>${esc(data.profile.headline)}</p>
 <dl>
-<dt>Job</dt><dd>one of those recorded runs</dd>
+<dt>Job</dt><dd>one recorded agent run</dd>
 <dt>Recorded</dt><dd>${day(run.recorded_at)}, ${esc(run.model)}</dd>
 <dt>Data</dt><dd>synthetic</dd>
 <dt>Operator</dt><dd>you</dd>
