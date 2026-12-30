@@ -7,7 +7,7 @@ import { GLYPHS } from "../src/engine/glyphs.ts";
 import { LINE, PROJECT, readLine, SOURCE, type Line, type Run } from "./replay.ts";
 import { contact, esc, isSite, need, SITE, titleOf, type Portfolio, type Project, type Sizes } from "./render.ts";
 
-const RAG = "provenance-tiered-rag";
+export const RAG = "provenance-tiered-rag";
 const CODE_MODE = "mcp-code-mode";
 
 // The project pictures the page reads its recorded answers from: SVG captures, by project id.
@@ -167,6 +167,17 @@ export function answers(svg: string): Map<string, Answer> {
     if (line === "refused by the model" && now) now.refused = true;
   }
   return found;
+}
+
+// Three of the recorded answers as cards, for the AI section of the main page.
+export function askCards(svg: string): string {
+  const all = answers(svg);
+  const cards = ["Q41", "Q25", "U06"].map((id) => {
+    const a = need(all.get(id), `recorded answer ${id}`);
+    const cited = a.tiers.flat().join("");
+    return `<div><dt>${esc(a.question)}</dt><dd>${a.refused ? "Refused by the model." : need(cited, `source cited for ${id}`)}</dd></div>`;
+  });
+  return `<dl class="asks">\n${cards.join("\n")}\n</dl>\n<p class="note">Three questions from a recorded run of <a href="#${RAG}">Provenance-Tiered RAG</a>, with the sources it cited.</p>`;
 }
 
 const ASKED = ["Q41", "Q01", "Q14+P07", "Q13+P30", "U06"];

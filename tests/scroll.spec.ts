@@ -59,7 +59,7 @@ test.describe("without JavaScript", () => {
     await expect(page.locator(".keys, #ask")).toHaveCount(2);
     for (const useless of [".keys", "#ask"]) await expect(page.locator(useless)).toBeHidden();
     await page.getByRole("link", { name: "Exit" }).click();
-    await expect(page.locator("#power-row")).toBeAttached();
+    await expect(page.locator("#power")).toBeAttached();
   });
 });
 

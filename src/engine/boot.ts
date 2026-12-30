@@ -51,27 +51,26 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return e;
 }
 
-// The projects in page order, from the articles in the page's sections.
+// The projects in the content file's order, from the articles on the page.
 function readProjects(): Project[] {
-  return [...document.querySelectorAll<HTMLElement>("main section[aria-labelledby]")].flatMap((section) => {
-    const group = section.getAttribute("aria-labelledby") as string;
-    const groupName = section.querySelector("h2")?.textContent?.trim() || group;
-    return [...section.querySelectorAll<HTMLElement>("article[id]")].map((article) => {
-      const h3 = article.querySelector("h3");
+  const at = (article: HTMLElement) => Number(article.dataset.at);
+  return [...document.querySelectorAll<HTMLElement>("main article[data-at]")]
+    .sort((a, b) => at(a) - at(b))
+    .map((article) => {
       const byline = article.querySelector(".byline")?.textContent ?? "";
       const tag = byline.split(" · ").find((s) => /^v\d+(\.\d+)+$/.test(s));
-      const at = article.querySelector("a.src")?.getAttribute("href")?.match(/\/blob\/([^/]+)\//)?.[1];
+      const source = article.querySelector("a.src")?.getAttribute("href")?.match(/\/blob\/([^/]+)\//)?.[1];
+      const { group = "", heading = group, label } = article.dataset;
       return {
         id: article.id,
-        title: (h3?.querySelector("a") ?? h3)?.textContent?.trim() || article.id,
+        title: article.querySelector("h3")?.textContent?.trim() || article.id,
         group,
-        groupName,
-        label: h3?.querySelector(".tape")?.textContent?.trim() || undefined,
+        groupName: heading,
+        label,
         tag,
-        ref: tag ?? (at && /^[0-9a-f]{40}$/.test(at) ? at.slice(0, 7) : at),
+        ref: tag ?? (source && /^[0-9a-f]{40}$/.test(source) ? source.slice(0, 7) : source),
       };
     });
-  });
 }
 
 export async function boot(o: BootOptions): Promise<void> {
@@ -235,6 +234,7 @@ export async function boot(o: BootOptions): Promise<void> {
       h3.replaceWith(title);
     } else copy.prepend(title);
     panelBody.replaceChildren(copy);
+    panel.dataset.on = article.closest("section")?.id; // the skill's colours
     shown = id;
     panel.showModal();
     title.focus();

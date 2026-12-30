@@ -1,33 +1,32 @@
-// Draws public/og.png (1200x630), the link preview image, from the same content file.
-// Run after the name, headline or flagships change: npm run og
+// Draws public/og.png (1200x630), the link preview image, from the page's own skills and colours.
+// Run after the name or a skill changes: npm run og
 
 import { readFileSync } from "node:fs";
 import { chromium } from "@playwright/test";
 import { esc, type Portfolio } from "./render.ts";
+import { SKILLS, SUMMARY } from "./skills.ts";
 
 const data: Portfolio = JSON.parse(readFileSync("content/portfolio.json", "utf8"));
-const flagships = data.projects.filter((p) => p.group === "flagship");
+const font = readFileSync("public/assets/schibsted-grotesk.woff2").toString("base64");
+const row = (s: (typeof SKILLS)[number]) => `<li style="background:${s.ground};color:${s.ink}">${esc(s.name)}</li>`;
 
 const html = `<!doctype html><meta charset="utf-8"><style>
+@font-face { font-family: Schibsted; font-weight: 400 900; src: url(data:font/woff2;base64,${font}); }
 * { box-sizing: border-box; margin: 0; }
-body { width: 1200px; height: 630px; padding: 64px 72px; display: flex; flex-direction: column;
-  background: #f6f3ec; color: #1e1f1c; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-.site { font: 600 22px ui-monospace, Menlo, monospace; letter-spacing: .08em; color: #9c5b00; }
-h1 { font-size: 92px; line-height: 1; letter-spacing: -.03em; margin-top: 28px; }
-p { font-size: 32px; line-height: 1.35; margin-top: 24px; max-width: 1000px; }
-ul { list-style: none; padding: 0; margin-top: auto; display: flex; gap: 20px; }
-li { flex: 1; border: 3px solid #1e1f1c; border-radius: 10px; padding: 16px 20px; font-size: 24px; font-weight: 600; }
-span { display: inline-block; margin-bottom: 8px; padding: 6px 10px; border-radius: 4px; background: #1e1f1c;
-  color: #f6f3ec; font: 700 18px ui-monospace, Menlo, monospace; letter-spacing: .14em; }
+body { width: 1200px; height: 630px; display: grid; grid-template-columns: 1fr 1fr; font-family: Schibsted; background: ${SKILLS[0].ink}; color: ${SKILLS[0].ground}; }
+div { display: flex; flex-direction: column; justify-content: space-between; padding: 56px 48px 52px 60px; }
+h1 { font-size: 104px; font-weight: 600; line-height: .98; letter-spacing: -.045em; }
+p { font-size: 32px; line-height: 1.35; }
+ul { padding: 0; list-style: none; }
+li { height: 105px; padding: 0 36px; font-size: 62px; font-weight: 600; line-height: 100px; letter-spacing: -.045em; }
 </style>
-<div class="site">necmikural.github.io</div>
-<h1>${esc(data.profile.name)}</h1>
-<p>${esc(data.profile.headline)}</p>
-<ul>${flagships.map((p) => `<li><span>${esc(p.label ?? "")}</span><br>${esc(p.title)}</li>`).join("")}</ul>`;
+<div><h1>${esc(data.profile.name)}</h1><p>${esc(SUMMARY)}</p></div>
+<ul>${SKILLS.map(row).join("")}</ul>`;
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
 await page.setContent(html);
+await page.evaluate(() => document.fonts.ready);
 await page.screenshot({ path: "public/og.png" });
 await browser.close();
-console.log(`og: public/og.png with ${flagships.length} flagships`);
+console.log(`og: public/og.png with ${SKILLS.length} skills`);
